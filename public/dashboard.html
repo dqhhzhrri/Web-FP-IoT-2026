@@ -30,9 +30,17 @@
   ></div>
 
   <!-- ==================== SIDEBAR KIRI (Desktop + Mobile Drawer) ==================== -->
+  <<!-- Backdrop Gelap untuk Mobile Sidebar -->
+  <div
+    id="sidebarBackdrop"
+    onclick="window.toggleMobileSidebar(false)"
+    class="fixed inset-0 bg-slate-900/40 z-30 hidden md:hidden"
+  ></div>
+
+  <!-- SIDEBAR KIRI -->
   <aside
     id="mobileSidebar"
-    class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 transform -translate-x-full transition-transform duration-200 ease-out md:translate-x-0 md:sticky md:top-0 h-screen"
+    class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 -translate-x-full transition-transform duration-200 ease-out md:translate-x-0 md:sticky md:top-0 h-screen"
   >
     <div>
       <!-- Brand Logo -->
@@ -49,11 +57,11 @@
         <!-- Tombol Tutup Sidebar di HP -->
         <button
           type="button"
-          onclick="toggleMobileSidebar(false)"
+          onclick="window.toggleMobileSidebar(false)"
           class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           aria-label="Tutup Menu"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
@@ -431,6 +439,32 @@
       if (wrapper && dropdown && !wrapper.contains(e.target)) {
         dropdown.classList.add('hidden');
       }
+    });
+
+    function toggleMobileSidebar(forceOpen) {
+      const sidebar = document.getElementById('mobileSidebar');
+      const backdrop = document.getElementById('sidebarBackdrop');
+      if (!sidebar || !backdrop) return;
+
+      const isCurrentlyClosed = sidebar.classList.contains('-translate-x-full');
+      const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCurrentlyClosed;
+
+      if (shouldOpen) {
+        sidebar.classList.remove('-translate-x-full');
+        backdrop.classList.remove('hidden');
+      } else {
+        sidebar.classList.add('-translate-x-full');
+        backdrop.classList.add('hidden');
+      }
+    }
+
+    // Otomatis tutup sidebar mobile setelah memilih salah satu menu navigasi
+    document.querySelectorAll('#mobileSidebar button, #mobileSidebar a').forEach((item) => {
+      item.addEventListener('click', () => {
+        if (window.innerWidth < 768) {
+          toggleMobileSidebar(false);
+        }
+      });
     });
   </script>
 </body>
