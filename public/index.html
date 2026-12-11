@@ -3,349 +3,932 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CabinNose — Pemantauan Kualitas Udara Kabin Mobil</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>CabinNose® — Pemantauan Kualitas Udara Kabin Real-Time</title>
+
+  <!-- Google Fonts Preconnect -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+  <!-- Inter, Plus Jakarta Sans & Source Serif 4 -->
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Source+Serif+4:ital,wght@0,400;0,600;1,400;1,600&display=swap"
+    rel="stylesheet"
+  />
+
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
-    body {
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      background-color: #f4f6f9;
-      color: #1e293b;
+    :root {
+      /* Palet warna selaras dengan dashboard CabinNose */
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --text-body: #1e293b;
+      --muted: #64748b;
+      --button-bg: #2563eb;
+      --button-hover: #1d4ed8;
+      --button-text: #ffffff;
+      --border-soft: rgba(15, 23, 42, 0.08);
+      --green: #10b981;
+      --line-stroke: rgba(37, 99, 235, 0.14);
     }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    button,
+    a {
+      font-family: inherit;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    /* ===========================
+       KEYFRAMES (Alwayzz Motion)
+    =========================== */
+    @keyframes marquee-left {
+      from {
+        transform: translateX(0);
+      }
+      to {
+        transform: translateX(-50%);
+      }
+    }
+
+    @keyframes line-pulse {
+      0% {
+        opacity: 0;
+        transform: scale(1);
+      }
+      15% {
+        opacity: 0.95;
+      }
+      70% {
+        opacity: 0.45;
+      }
+      100% {
+        opacity: 0;
+        transform: scale(0.86);
+      }
+    }
+
+    @keyframes pulse-dot {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+      }
+      50% {
+        opacity: 0.55;
+        transform: scale(1.25);
+      }
+    }
+
+    /* ===========================
+       1. NAVBAR & FULLSCREEN DRAWER
+    =========================== */
+    .navbar-fixed {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      pointer-events: none;
+    }
+
+    .navbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 19px 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: auto;
+    }
+
+    .navbar-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text);
+    }
+
+    .navbar-logo-badge {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background-color: var(--button-bg);
+      color: #ffffff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25);
+    }
+
+    .navbar-logo-text {
+      display: inline-flex;
+      align-items: flex-start;
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-size: 30px;
+      font-weight: 600;
+      font-style: italic;
+      letter-spacing: -0.07em;
+      line-height: 1;
+    }
+
+    .navbar-logo-reg {
+      font-family: 'Inter', sans-serif;
+      font-style: normal;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0;
+      margin-left: 2px;
+      margin-top: 2px;
+      color: var(--button-bg);
+    }
+
+    .menu-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: var(--button-bg);
+      color: var(--button-text);
+      border: none;
+      border-radius: 9999px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: -0.02em;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.22);
+      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .menu-pill-btn:hover {
+      background-color: var(--button-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.3);
+    }
+
+    .menu-chevron {
+      transition: transform 0.3s ease;
+    }
+
+    .menu-chevron.is-open {
+      transform: rotate(180deg);
+    }
+
+    /* Fullscreen Drawer Overlay */
+    .drawer-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      background-color: var(--bg);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 100px 36px 36px;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+
+    .drawer-overlay.is-open {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .drawer-links-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .drawer-link {
+      color: var(--text);
+      font-size: 48px;
+      font-weight: 600;
+      letter-spacing: -0.04em;
+      line-height: 1.15;
+      transition: color 0.2s ease, transform 0.2s ease;
+    }
+
+    .drawer-link:hover {
+      color: var(--button-bg);
+      transform: translateY(-2px);
+    }
+
+    .drawer-footer {
+      max-width: 1200px;
+      width: 100%;
+      margin: 0 auto;
+      padding-top: 24px;
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: -0.01em;
+    }
+
+    /* ===========================
+       2. HERO SECTION
+    =========================== */
+    .hero-section {
+      position: relative;
+      min-height: 850px;
+      padding: 160px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background-color: var(--bg);
+    }
+
+    /* Subtle Ambient Blue-Slate Glow */
+    .hero-section::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 50% 28%, rgba(37, 99, 235, 0.08) 0%, rgba(244, 246, 249, 0) 62%),
+        radial-gradient(circle at 50% 80%, rgba(255, 255, 255, 0.85) 0%, rgba(244, 246, 249, 0) 70%);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Decorative Curved Lines */
+    .curved-lines-side {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .curved-lines-left {
+      left: 0;
+    }
+
+    .curved-lines-right {
+      right: 0;
+    }
+
+    .curved-line-item {
+      position: absolute;
+      top: -10%;
+      height: 120%;
+      opacity: 0;
+      animation: line-pulse 5s ease-in-out infinite;
+    }
+
+    .curved-line-item.left {
+      left: 0;
+      border-top: 2px solid var(--line-stroke);
+      border-right: 2px solid var(--line-stroke);
+      border-bottom: 2px solid var(--line-stroke);
+      border-left: none;
+      border-top-right-radius: 80%;
+      border-bottom-right-radius: 80%;
+      transform-origin: left center;
+    }
+
+    .curved-line-item.right {
+      right: 0;
+      border-top: 2px solid var(--line-stroke);
+      border-left: 2px solid var(--line-stroke);
+      border-bottom: 2px solid var(--line-stroke);
+      border-right: none;
+      border-top-left-radius: 80%;
+      border-bottom-left-radius: 80%;
+      transform-origin: right center;
+    }
+
+    /* Mobile top horizontal lines */
+    .curved-lines-top {
+      display: none;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 360px;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .curved-line-top-item {
+      position: absolute;
+      top: 0;
+      left: -10%;
+      width: 120%;
+      border-left: 2px solid var(--line-stroke);
+      border-right: 2px solid var(--line-stroke);
+      border-bottom: 2px solid var(--line-stroke);
+      border-top: none;
+      border-bottom-left-radius: 80%;
+      border-bottom-right-radius: 80%;
+      opacity: 0;
+      transform-origin: top center;
+      animation: line-pulse 5s ease-in-out infinite;
+    }
+
+    /* Hero Content Stack */
+    .hero-content {
+      position: relative;
+      z-index: 3;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 100%;
+    }
+
+    /* Sensor Ticker Row */
+    .ticker-wrapper {
+      width: 100%;
+      max-width: 520px;
+      height: 36px;
+      overflow: hidden;
+      margin-bottom: 28px;
+      display: flex;
+      align-items: center;
+      mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+    }
+
+    .ticker-track {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: max-content;
+      animation: marquee-left 30s linear infinite;
+    }
+
+    .ticker-pill {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+      padding: 6px 14px;
+      border-radius: 9999px;
+      background-color: var(--surface);
+      border: 1px solid var(--border-soft);
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+      white-space: nowrap;
+      letter-spacing: -0.02em;
+    }
+
+    /* Hero Display Headline */
+    .hero-title {
+      max-width: 660px;
+      font-size: 80px;
+      line-height: 1.03;
+      letter-spacing: -0.06em;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .hero-title-serif {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-style: italic;
+      font-weight: 600;
+      letter-spacing: -0.07em;
+      color: var(--button-bg);
+    }
+
+    .hero-title-reg {
+      font-family: 'Inter', sans-serif;
+      font-style: normal;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0;
+      vertical-align: super;
+      line-height: 0;
+      margin-left: 2px;
+      color: var(--button-bg);
+    }
+
+    /* Hero Subtitle */
+    .hero-subtitle {
+      max-width: 500px;
+      font-size: 17px;
+      line-height: 1.5;
+      font-weight: 400;
+      color: var(--muted);
+      letter-spacing: -0.02em;
+      text-align: center;
+      margin-bottom: 36px;
+    }
+
+    /* CTA Row */
+    .hero-cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .btn-primary-dashboard {
+      height: 56px;
+      padding: 18px 30px;
+      border-radius: 9999px;
+      background-color: var(--button-bg);
+      color: var(--button-text);
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 6px 20px rgba(37, 99, 235, 0.24);
+      transition: transform 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .btn-primary-dashboard:hover {
+      background-color: var(--button-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 10px 26px rgba(37, 99, 235, 0.32);
+    }
+
+    .btn-status-pill {
+      background-color: var(--surface);
+      border: 4px solid rgba(255, 255, 255, 0.85);
+      outline: 1px solid var(--border-soft);
+      border-radius: 9999px;
+      padding: 8px 24px 8px 10px;
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .btn-status-pill:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+    }
+
+    .status-icon-circle {
+      width: 40px;
+      height: 40px;
+      border-radius: 9999px;
+      background-color: #eff6ff;
+      color: var(--button-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .status-text-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      gap: 2px;
+    }
+
+    .status-text-primary {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .status-text-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .status-green-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background-color: var(--green);
+      display: inline-block;
+      animation: pulse-dot 2s ease-in-out infinite;
+    }
+
+    /* Progressive Blur at Bottom */
+    .hero-bottom-blur {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      width: 100%;
+      height: 178px;
+      z-index: 2;
+      pointer-events: none;
+      background: linear-gradient(
+        to bottom,
+        transparent 0%,
+        rgba(244, 246, 249, 0.5) 40%,
+        var(--bg) 100%
+      );
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 60%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 60%);
+    }
+
+    /* ===========================
+       3. SENSOR ARRAY MARQUEE
+    =========================== */
+    .trusted-section {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 40px;
+    }
+
+    .trusted-label {
+      max-width: 185px;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--muted);
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .trusted-marquee-wrapper {
+      flex: 1;
+      overflow: hidden;
+      mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, black 12%, black 88%, transparent 100%);
+    }
+
+    .trusted-marquee-track {
+      display: flex;
+      align-items: center;
+      gap: 48px;
+      width: max-content;
+      animation: marquee-left 30s linear infinite;
+    }
+
+    .trusted-logo-item {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+      letter-spacing: -0.03em;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .trusted-logo-sub {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* ===========================
+       RESPONSIVE BREAKPOINTS
+    =========================== */
+    @media (max-width: 1200px) {
+      .navbar-inner {
+        padding: 19px 32px;
+      }
+
+      .drawer-link {
+        font-size: 40px;
+      }
+
+      .hero-section {
+        padding: 140px 32px;
+      }
+
+      .hero-title {
+        font-size: clamp(58px, 8vw, 70px);
+      }
+    }
+
+    @media (max-width: 810px) {
+      .navbar-inner {
+        padding: 16px 20px;
+      }
+
+      .drawer-overlay {
+        padding: 88px 20px 24px;
+      }
+
+      .drawer-link {
+        font-size: 32px;
+      }
+
+      .hero-section {
+        min-height: 760px;
+        padding: 120px 24px 96px;
+      }
+
+      .curved-lines-side {
+        display: none;
+      }
+
+      .curved-lines-top {
+        display: block;
+      }
+
+      .hero-title {
+        font-size: clamp(42px, 12vw, 52px);
+      }
+
+      .hero-title-reg {
+        font-size: 16px;
+      }
+
+      .hero-cta-row {
+        flex-direction: column;
+        width: 100%;
+        max-width: 320px;
+      }
+
+      .btn-primary-dashboard,
+      .btn-status-pill {
+        width: 100%;
+        justify-content: center;
+      }
+
+      .trusted-section {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 28px 24px;
+        gap: 20px;
+      }
+
+      .trusted-label {
+        max-width: 100%;
+      }
+
+      .trusted-marquee-wrapper {
+        width: 100%;
+      }
+    }
   </style>
 </head>
-<body class="min-h-screen flex bg-[#f4f6f9] text-slate-800 antialiased">
+<body>
 
-  <!-- ==================== SIDEBAR KIRI ==================== -->
-  <aside class="w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 hidden md:flex sticky top-0 h-screen">
-    <div>
-      <!-- Brand Logo -->
-      <div class="h-16 px-6 flex items-center gap-3 border-b border-slate-100">
-        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-extrabold shadow-sm shadow-blue-600/30">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+  <!-- ==================== 1. NAVBAR ==================== -->
+  <header class="navbar-fixed">
+    <nav class="navbar-inner">
+      <a href="/" class="navbar-logo" aria-label="CabinNose Beranda">
+        <span class="navbar-logo-badge">
+          <svg width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
           </svg>
-        </div>
-        <span class="font-extrabold text-lg tracking-tight text-slate-900">CabinNose</span>
-      </div>
-
-      <!-- Menu Navigation -->
-      <div class="p-4 space-y-6">
-        <div>
-          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Main Menu</p>
-          <nav class="space-y-1">
-            <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm shadow-blue-600/20 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
-              Overview
-            </button>
-            <button onclick="switchTab('sensors')" id="nav-sensors" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"/></svg>
-              6-MQ Sensors
-            </button>
-            <button onclick="switchTab('logs')" id="nav-logs" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
-              Riwayat Pembacaan
-            </button>
-          </nav>
-        </div>
-
-        <div>
-          <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Perangkat E-Nose</p>
-          <div class="px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-2">
-            <div class="flex justify-between">
-              <span class="text-slate-400">Unit</span>
-              <span id="sidebarDevice" class="font-semibold text-slate-700 mono">CABIN_NOSE_01</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Mikrokontroler</span>
-              <span class="font-semibold text-slate-700 mono">ESP32-C3</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Konverter ADC</span>
-              <span class="font-semibold text-slate-700 mono">2x ADS1115</span>
-            </div>
-            <div class="flex justify-between">
-              <span class="text-slate-400">Siklus Update</span>
-              <span class="font-semibold text-blue-600 mono">Otomatis 2s</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Bottom Menu -->
-    <div class="p-4 border-t border-slate-100 space-y-1">
-      <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Kontrol Data</p>
-      <button onclick="exportCSV()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Export CSV
-      </button>
-      <button onclick="generateDemoData()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-indigo-600 hover:bg-indigo-50 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-        Generate Dummy Data
-      </button>
-      <button onclick="resetData()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        Reset Data
-      </button>
-    </div>
-  </aside>
-
-  <!-- ==================== AREA KONTEN KANAN ==================== -->
-  <div class="flex-1 flex flex-col min-w-0">
-
-    <!-- TOP BAR -->
-    <header class="h-16 bg-white border-b border-slate-200/80 px-6 flex items-center justify-between sticky top-0 z-20">
-      <div class="flex items-center gap-3">
-        <h2 id="pageTitle" class="text-lg font-bold text-slate-900">Overview</h2>
-        <span id="liveBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-          <span id="liveDot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-          <span id="liveText">Menunggu Perangkat...</span>
         </span>
-      </div>
+        <span class="navbar-logo-text">
+          CabinNose<span class="navbar-logo-reg">&reg;</span>
+        </span>
+      </a>
 
-      <div class="flex items-center gap-3">
-        <!-- Search Sensor -->
-        <div class="relative hidden sm:block">
-          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <input id="searchInput" onkeyup="filterSensors()" type="text" placeholder="Cari sensor (MQ-7, CO, Asap)..." class="pl-9 pr-4 py-1.5 bg-slate-100/80 border border-transparent focus:border-blue-500 focus:bg-white rounded-xl text-xs w-60 outline-none transition" />
-        </div>
+      <button
+        type="button"
+        id="menuToggleBtn"
+        class="menu-pill-btn"
+        aria-expanded="false"
+        aria-label="Buka menu navigasi"
+      >
+        <span id="menuToggleText">Menu</span>
+        <svg
+          id="menuChevron"
+          class="menu-chevron"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+    </nav>
+  </header>
 
-        <!-- Notifikasi Lonceng -->
-        <button onclick="switchTab('logs')" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 relative" title="Lihat Riwayat">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-          <span id="alertIndicator" class="hidden w-2 h-2 rounded-full bg-rose-500 absolute top-2 right-2"></span>
-        </button>
+  <!-- Fullscreen Drawer Overlay -->
+  <div id="drawerOverlay" class="drawer-overlay">
+    <div class="drawer-links-container">
+      <a href="/dashboard.html" class="drawer-link">Live Dashboard</a>
+      <a href="/dashboard.html#sensors" class="drawer-link">6 Array Sensor MQ</a>
+      <a href="/dashboard.html#analytics" class="drawer-link">Analitik &amp; Tren</a>
+      <a href="/api/latest" target="_blank" class="drawer-link">REST API Endpoint</a>
+      <a href="/dashboard.html#device" class="drawer-link">Status ESP32</a>
+    </div>
 
-        <!-- Avatar User -->
-        <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-500 text-white font-bold text-xs flex items-center justify-center shadow-sm">
-          IZ
-        </div>
-      </div>
-    </header>
-
-    <!-- MAIN BODY -->
-    <main class="p-6 max-w-[1400px] w-full mx-auto space-y-6">
-
-      <!-- WELCOME HEADER + ACTION BUTTONS -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome back, Izhar!</h1>
-          <p class="text-xs text-slate-500 mt-0.5">Pemantauan kualitas udara kabin mobil secara real-time dari sensor E-Nose</p>
-        </div>
-
-        <div class="flex items-center gap-2.5">
-          <div class="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-2 shadow-2xs">
-            <span>Update Terakhir</span>
-            <span class="text-slate-300">|</span>
-            <span id="lastSyncClock" class="mono text-blue-600">--:--:--</span>
-          </div>
-          <button onclick="exportCSV()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-600/20 transition">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            Export CSV
-          </button>
-        </div>
-      </div>
-
-      <!-- ==================== SECTION: OVERVIEW ==================== -->
-      <div id="section-overview" class="space-y-6">
-
-        <!-- 4 TOP SUMMARY CARDS -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-
-          <!-- Card 1: Status Kualitas Udara Kabin -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Cabin Air Status</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-2">
-                <span id="kpiStatusValue" class="text-2xl font-extrabold text-slate-900">MENUNGGU</span>
-                <span id="kpiStatusArrow" class="text-xs font-bold text-slate-400">●</span>
-              </div>
-              <span id="kpiStatusPill" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
-                Belum ada pembacaan sensor
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>CO: <strong id="subCO" class="text-slate-800">0.0</strong> ppm</span>
-              <span>VOC: <strong id="subVOC" class="text-slate-800">0.0</strong> ppm</span>
-            </div>
-          </div>
-
-          <!-- Card 2: Active Sensor Array -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                <span>Active MQ Sensors</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline justify-between">
-                <div>
-                  <span id="kpiActiveCount" class="text-2xl font-extrabold text-slate-900">0</span>
-                  <span class="text-sm font-semibold text-slate-400">/6</span>
-                </div>
-                <span id="kpiActivePct" class="text-xs font-bold text-slate-700 mono">0%</span>
-              </div>
-              <span id="kpiSensorHealthBadge" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-600">
-                Standby Mode
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>ADS1: S1–S4</span>
-              <span>ADS2: S5–S6</span>
-            </div>
-          </div>
-
-          <!-- Card 3: Peak Gas Concentration -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-                <span>Highest Gas Reading</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-1.5">
-                <span id="kpiPeakVal" class="text-2xl font-extrabold text-slate-900 mono">0.0</span>
-                <span class="text-xs font-semibold text-slate-500">PPM</span>
-              </div>
-              <span id="kpiPeakSensor" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-600">
-                Dominan: Belum ada
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>ALC: <strong id="subAlc" class="text-slate-800">0.000</strong> mg/L</span>
-              <span>CH4: <strong id="subCH4" class="text-slate-800">0.0</strong> ppm</span>
-            </div>
-          </div>
-
-          <!-- Card 4: Data Samples -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
-                <span>Recorded Samples</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-2">
-                <span id="kpiPacketCount" class="text-2xl font-extrabold text-slate-900 mono">0</span>
-                <span class="text-xs font-semibold text-slate-400">Sampel</span>
-              </div>
-              <span class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-600">
-                Kapasitas 50 data terakhir
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>LPG: <strong id="subLPG" class="text-slate-800">0.0</strong></span>
-              <span>HC: <strong id="subHC" class="text-slate-800">0.0</strong></span>
-            </div>
-          </div>
-        </div>
-
-        <!-- MIDDLE ROW: TREND CHART (LEFT 2/3) + RECENT ACTIVITIES (RIGHT 1/3) -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-          <!-- Grafik Tren Gas -->
-          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <h3 class="text-base font-bold text-slate-900">Gas Concentration Trends</h3>
-                <p class="text-xs text-slate-500">Grafik pergerakan real-time 6 sensor MQ (nilai MQ-3 dikalikan 100 untuk skala grafik)</p>
-              </div>
-              <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">Last 50 samples &rsaquo;</span>
-            </div>
-
-            <div class="relative h-72 w-full">
-              <canvas id="gasTrendChart"></canvas>
-            </div>
-          </div>
-
-          <!-- Recent Activities -->
-          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-bold text-slate-900">Recent Activities</h3>
-              <button onclick="switchTab('logs')" class="text-xs font-semibold text-blue-600 hover:underline">View All &rsaquo;</button>
-            </div>
-
-            <div id="recentActivityList" class="space-y-4 overflow-y-auto max-h-72 pr-1">
-              <div class="text-center py-10 text-xs text-slate-400">
-                Belum ada aktivitas sensor yang tercatat.
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- BOTTOM ROW: RINGKASAN 6 KARTU SENSOR MQ -->
-        <div>
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-bold text-slate-800">Detail 6-Channel Sensor Array</h3>
-            <span class="text-xs text-slate-500">Pemantauan konsentrasi masing-masing gas kabin</span>
-          </div>
-          <div id="sensorGridOverview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-        </div>
-      </div>
-
-      <!-- ==================== SECTION: 6-MQ SENSORS TAB ==================== -->
-      <div id="section-sensors" class="hidden space-y-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="font-bold text-slate-900">Konfigurasi Slot Fisik PCB E-Nose ESP32-C3</h3>
-            <p class="text-xs text-slate-500">Pemetaan resistor beban (RL) dan ambang batas keselamatan tiap kanal sensor MQ</p>
-          </div>
-          <span class="text-xs mono bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg font-semibold">VCC Heater: 5.0V DC</span>
-        </div>
-        <div id="sensorGridFull" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-      </div>
-
-      <!-- ==================== SECTION: DATA LOGS TAB ==================== -->
-      <div id="section-logs" class="hidden bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
-          <div>
-            <h3 class="font-bold text-slate-900">Riwayat Pembacaan Sensor (50 Sampel Terakhir)</h3>
-            <p class="text-xs text-slate-500">Catatan kronologis kondisi udara kabin mobil</p>
-          </div>
-          <button onclick="exportCSV()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition">Download CSV</button>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                <th class="py-3 px-4">Waktu</th>
-                <th class="py-3 px-4">Status</th>
-                <th class="py-3 px-4">MQ-2 (Asap)</th>
-                <th class="py-3 px-4">MQ-3 (Alkohol)</th>
-                <th class="py-3 px-4">MQ-135 (VOC)</th>
-                <th class="py-3 px-4">MQ-7 (CO)</th>
-                <th class="py-3 px-4">MQ-9 (HC)</th>
-                <th class="py-3 px-4">MQ-4 (CH4)</th>
-              </tr>
-            </thead>
-            <tbody id="logsTableBody" class="divide-y divide-slate-100 mono">
-              <tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-    </main>
+    <footer class="drawer-footer">
+      <span>&copy; 2026 CabinNose IoT System. All rights reserved.</span>
+      <span>6-Channel Gas &amp; VOC Telemetry</span>
+    </footer>
   </div>
 
-  <script src="/app.js"></script>
+  <!-- ==================== 2. HERO SECTION ==================== -->
+  <main>
+    <section class="hero-section">
+      <!-- Decorative Curved Lines (Generated via JS for 20 staggered lines) -->
+      <div id="curvedLeft" class="curved-lines-side curved-lines-left" aria-hidden="true"></div>
+      <div id="curvedRight" class="curved-lines-side curved-lines-right" aria-hidden="true"></div>
+      <div id="curvedTop" class="curved-lines-top" aria-hidden="true"></div>
+
+      <!-- Main Hero Stack -->
+      <div class="hero-content">
+        <!-- Ticker Marquee -->
+        <div class="ticker-wrapper">
+          <div id="tickerTrack" class="ticker-track"></div>
+        </div>
+
+        <!-- Headline -->
+        <h1 class="hero-title">
+          Kualitas udara <span class="hero-title-serif">kabin</span><sup class="hero-title-reg">&reg;</sup> terpantau presisi.
+        </h1>
+
+        <!-- Subtitle -->
+        <p class="hero-subtitle">
+          Sistem e-Nose portabel berbasis 6 sensor gas MQ dan ADS1115 untuk mendeteksi asap, CO, alkohol, dan VOC secara real-time di dalam kabin mobil.
+        </p>
+
+        <!-- CTA Row -->
+        <div class="hero-cta-row">
+          <a href="/dashboard.html" class="btn-primary-dashboard">
+            Buka Dashboard
+            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 12h14M13 5l7 7-7 7" />
+            </svg>
+          </a>
+
+          <a href="/dashboard.html" class="btn-status-pill">
+            <span class="status-icon-circle">
+              <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </span>
+            <span class="status-text-stack">
+              <span class="status-text-primary">Monitoring Real-Time</span>
+              <span class="status-text-secondary">
+                <span class="status-green-dot"></span>
+                <span id="liveStatusLabel">6 Sensor Aktif &bull; Siap Pantau</span>
+              </span>
+            </span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Progressive Bottom Blur -->
+      <div class="hero-bottom-blur" aria-hidden="true"></div>
+    </section>
+
+    <!-- ==================== 3. SENSOR ARRAY MARQUEE ==================== -->
+    <section class="trusted-section" aria-label="Array Sensor CabinNose">
+      <p class="trusted-label">
+        Didukung 6 kanal sensor gas presisi tinggi
+      </p>
+
+      <div class="trusted-marquee-wrapper">
+        <div id="sensorMarqueeTrack" class="trusted-marquee-track"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 1. Generate 20 staggered curved lines (left, right, & mobile top)
+    const leftContainer = document.getElementById('curvedLeft');
+    const rightContainer = document.getElementById('curvedRight');
+    const topContainer = document.getElementById('curvedTop');
+
+    for (let i = 0; i < 20; i++) {
+      const size = `${60 + i * 10}px`;
+      const delay = `${i * 0.25}s`;
+
+      const leftLine = document.createElement('div');
+      leftLine.className = 'curved-line-item left';
+      leftLine.style.width = size;
+      leftLine.style.animationDelay = delay;
+      leftContainer.appendChild(leftLine);
+
+      const rightLine = document.createElement('div');
+      rightLine.className = 'curved-line-item right';
+      rightLine.style.width = size;
+      rightLine.style.animationDelay = delay;
+      rightContainer.appendChild(rightLine);
+
+      const topLine = document.createElement('div');
+      topLine.className = 'curved-line-top-item';
+      topLine.style.height = size;
+      topLine.style.animationDelay = delay;
+      topContainer.appendChild(topLine);
+    }
+
+    // 2. Populate Service/Parameter Ticker (4x duplicated for seamless loop)
+    const tickerItems = [
+      'Deteksi Asap & LPG',
+      'Karbon Monoksida (CO)',
+      'Uap Alkohol / Etanol',
+      'VOC & Amonia',
+      'Gas Hidrokarbon',
+      'Metana (CH4)'
+    ];
+    const tickerTrack = document.getElementById('tickerTrack');
+    const repeatedTicker = [...tickerItems, ...tickerItems, ...tickerItems, ...tickerItems];
+    tickerTrack.innerHTML = repeatedTicker
+      .map((item) => `<span class="ticker-pill">${item}</span>`)
+      .join('');
+
+    // 3. Populate Sensor Array Marquee (2x duplicated for seamless loop)
+    const sensors = [
+      { code: 'MQ-2', desc: 'Asap & LPG', font: "'Plus Jakarta Sans', sans-serif" },
+      { code: 'MQ-3', desc: 'Alkohol', font: "'Source Serif 4', serif" },
+      { code: 'MQ-135', desc: 'VOC & Benzena', font: "'Inter', sans-serif" },
+      { code: 'MQ-7', desc: 'Karbon Monoksida', font: "Georgia, serif" },
+      { code: 'MQ-9', desc: 'Hidrokarbon', font: "'Plus Jakarta Sans', sans-serif" },
+      { code: 'MQ-4', desc: 'Gas Metana', font: "'Inter', sans-serif" },
+      { code: 'ADS1115', desc: '16-Bit ADC', font: "'Source Serif 4', serif" },
+      { code: 'ESP32', desc: 'IoT Telemetry', font: "'Inter', sans-serif" }
+    ];
+    const sensorMarqueeTrack = document.getElementById('sensorMarqueeTrack');
+    const repeatedSensors = [...sensors, ...sensors];
+    sensorMarqueeTrack.innerHTML = repeatedSensors
+      .map(
+        (s) =>
+          `<span class="trusted-logo-item" style="font-family: ${s.font};">
+            ${s.code} <span class="trusted-logo-sub">&bull; ${s.desc}</span>
+          </span>`
+      )
+      .join('');
+
+    // 4. Drawer Menu Toggle
+    const menuBtn = document.getElementById('menuToggleBtn');
+    const menuText = document.getElementById('menuToggleText');
+    const menuChevron = document.getElementById('menuChevron');
+    const drawer = document.getElementById('drawerOverlay');
+    let isMenuOpen = false;
+
+    menuBtn.addEventListener('click', () => {
+      isMenuOpen = !isMenuOpen;
+      drawer.classList.toggle('is-open', isMenuOpen);
+      menuChevron.classList.toggle('is-open', isMenuOpen);
+      menuBtn.setAttribute('aria-expanded', String(isMenuOpen));
+      menuText.textContent = isMenuOpen ? 'Tutup' : 'Menu';
+    });
+
+    document.querySelectorAll('.drawer-link').forEach((link) => {
+      link.addEventListener('click', () => {
+        isMenuOpen = false;
+        drawer.classList.remove('is-open');
+        menuChevron.classList.remove('is-open');
+        menuBtn.setAttribute('aria-expanded', 'false');
+        menuText.textContent = 'Menu';
+      });
+    });
+
+    // 5. Cek status live dari endpoint Express /api/latest
+    fetch('/api/latest')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data && data.status) {
+          const label = document.getElementById('liveStatusLabel');
+          label.textContent = `Status Kabin: ${data.status} • Live`;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
