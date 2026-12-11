@@ -416,5 +416,21 @@
   </div>
 
   <script src="/app.js"></script>
+
+  <script>
+    function toggleProfileMenu() {
+      const dropdown = document.getElementById('profileDropdown');
+      dropdown.classList.toggle('hidden');
+    }
+
+    // Tutup dropdown otomatis jika klik di luar area profil
+    document.addEventListener('click', function (e) {
+      const wrapper = document.getElementById('profileMenuWrapper');
+      const dropdown = document.getElementById('profileDropdown');
+      if (wrapper && dropdown && !wrapper.contains(e.target)) {
+        dropdown.classList.add('hidden');
+      }
+    });
+  </script>
 </body>
 </html>
