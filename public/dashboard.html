@@ -22,16 +22,41 @@
 <body class="min-h-screen flex bg-[#f4f6f9] text-slate-800 antialiased">
 
   <!-- ==================== SIDEBAR KIRI ==================== -->
-  <aside class="w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 hidden md:flex sticky top-0 h-screen">
+  <!-- Backdrop Gelap untuk Mobile Sidebar -->
+  <div
+    id="sidebarBackdrop"
+    onclick="toggleMobileSidebar(false)"
+    class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden md:hidden"
+  ></div>
+
+  <!-- ==================== SIDEBAR KIRI (Desktop + Mobile Drawer) ==================== -->
+  <aside
+    id="mobileSidebar"
+    class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-slate-200/80 flex flex-col justify-between shrink-0 transform -translate-x-full transition-transform duration-200 ease-out md:translate-x-0 md:sticky md:top-0 h-screen"
+  >
     <div>
       <!-- Brand Logo -->
-      <div class="h-16 px-6 flex items-center gap-3 border-b border-slate-100">
-        <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-extrabold shadow-sm shadow-blue-600/30">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      <div class="h-16 px-6 flex items-center justify-between border-b border-slate-100">
+        <a href="/" class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center text-white font-extrabold shadow-sm shadow-blue-600/30">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <span class="font-extrabold text-lg tracking-tight text-slate-900">CabinNose</span>
+        </a>
+
+        <!-- Tombol Tutup Sidebar di HP -->
+        <button
+          type="button"
+          onclick="toggleMobileSidebar(false)"
+          class="md:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          aria-label="Tutup Menu"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
-        </div>
-        <span class="font-extrabold text-lg tracking-tight text-slate-900">CabinNose</span>
+        </button>
       </div>
 
       <!-- Menu Navigation -->
