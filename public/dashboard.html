@@ -133,16 +133,17 @@
   <div class="flex-1 flex flex-col min-w-0">
 
     <!-- TOP BAR -->
+    <!-- TOP BAR -->
     <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
       <div class="flex items-center gap-2.5 sm:gap-3">
         <!-- Tombol Hamburger Mobile -->
         <button
           type="button"
-          onclick="toggleMobileSidebar(true)"
-          class="md:hidden p-2 -ml-1 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+          onclick="window.toggleMobileSidebar(true)"
+          class="md:hidden relative z-30 p-2 -ml-1 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 active:bg-slate-100"
           aria-label="Buka Menu"
         >
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <svg class="w-5 h-5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
           </svg>
         </button>
@@ -155,6 +156,20 @@
       </div>
 
       <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Tombol Hubungkan Kabel USB (Web Serial API untuk Laptop/PC) -->
+        <button
+          id="usbConnectBtn"
+          type="button"
+          onclick="window.connectUSBSerial()"
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition"
+          title="Baca langsung data ESP32-C3 lewat kabel data USB"
+        >
+          <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v14m0 0l-3-3m3 3l3-3M7 10V7a2 2 0 012-2h6a2 2 0 012 2v3M5 20h14" />
+          </svg>
+          <span id="usbBtnText">Hubungkan USB</span>
+        </button>
+
         <!-- Search Sensor -->
         <div class="relative hidden sm:block">
           <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -171,7 +186,7 @@
         <div class="relative" id="profileMenuWrapper">
           <button
             type="button"
-            onclick="toggleProfileMenu()"
+            onclick="window.toggleProfileMenu()"
             class="flex items-center gap-2 pl-1 pr-2 py-1 rounded-full hover:bg-slate-100 transition"
             title="Menu Profil Admin"
           >
@@ -427,12 +442,12 @@
   <script src="/app.js"></script>
 
   <script>
-    function toggleProfileMenu() {
+    // 1. Toggle Dropdown Profil Admin
+    window.toggleProfileMenu = function () {
       const dropdown = document.getElementById('profileDropdown');
-      dropdown.classList.toggle('hidden');
-    }
+      if (dropdown) dropdown.classList.toggle('hidden');
+    };
 
-    // Tutup dropdown otomatis jika klik di luar area profil
     document.addEventListener('click', function (e) {
       const wrapper = document.getElementById('profileMenuWrapper');
       const dropdown = document.getElementById('profileDropdown');
@@ -441,31 +456,111 @@
       }
     });
 
-    function toggleMobileSidebar(forceOpen) {
+    // 2. Toggle Sidebar Mobile (Hamburger Menu)
+    window.toggleMobileSidebar = function (forceOpen) {
       const sidebar = document.getElementById('mobileSidebar');
       const backdrop = document.getElementById('sidebarBackdrop');
-      if (!sidebar || !backdrop) return;
+      if (!sidebar) return;
 
       const isCurrentlyClosed = sidebar.classList.contains('-translate-x-full');
       const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCurrentlyClosed;
 
       if (shouldOpen) {
         sidebar.classList.remove('-translate-x-full');
-        backdrop.classList.remove('hidden');
+        if (backdrop) backdrop.classList.remove('hidden');
       } else {
         sidebar.classList.add('-translate-x-full');
-        backdrop.classList.add('hidden');
+        if (backdrop) backdrop.classList.add('hidden');
       }
-    }
+    };
 
-    // Otomatis tutup sidebar mobile setelah memilih salah satu menu navigasi
     document.querySelectorAll('#mobileSidebar button, #mobileSidebar a').forEach((item) => {
       item.addEventListener('click', () => {
         if (window.innerWidth < 768) {
-          toggleMobileSidebar(false);
+          window.toggleMobileSidebar(false);
         }
       });
     });
+
+    // 3. Pembaca Kabel Data USB Langsung (Web Serial API untuk ESP32-C3)
+    let usbPort = null;
+    let usbReader = null;
+    let isUsbConnected = false;
+
+    window.connectUSBSerial = async function () {
+      const btn = document.getElementById('usbConnectBtn');
+      const btnText = document.getElementById('usbBtnText');
+
+      if (!('serial' in navigator)) {
+        alert('Browser ini tidak mendukung Web Serial API. Gunakan Google Chrome atau Microsoft Edge versi terbaru di laptop/PC.');
+        return;
+      }
+
+      // Putus koneksi jika sudah terhubung
+      if (isUsbConnected && usbPort) {
+        isUsbConnected = false;
+        try {
+          if (usbReader) await usbReader.cancel();
+          await usbPort.close();
+        } catch (_) {}
+        usbPort = null;
+        if (btn && btnText) {
+          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
+          btnText.textContent = 'Hubungkan USB';
+        }
+        return;
+      }
+
+      try {
+        usbPort = await navigator.serial.requestPort();
+        await usbPort.open({ baudRate: 115200 });
+        isUsbConnected = true;
+
+        if (btn && btnText) {
+          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition';
+          btnText.textContent = 'USB Terhubung (Putus)';
+        }
+
+        const textDecoder = new TextDecoderStream();
+        usbPort.readable.pipeTo(textDecoder.writable);
+        usbReader = textDecoder.readable.getReader();
+
+        let buffer = '';
+        while (isUsbConnected) {
+          const { value, done } = await usbReader.read();
+          if (done) break;
+          if (value) {
+            buffer += value;
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop();
+
+            for (const line of lines) {
+              const jsonStart = line.indexOf('{');
+              if (jsonStart === -1) continue;
+
+              const jsonText = line.slice(jsonStart).trim();
+              try {
+                const payload = JSON.parse(jsonText);
+                await fetch('/api/cabin-nose', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(payload)
+                });
+              } catch (err) {
+                console.warn('Baris JSON serial tidak valid:', jsonText);
+              }
+            }
+          }
+        }
+      } catch (err) {
+        isUsbConnected = false;
+        console.error('Gagal membaca USB Serial:', err);
+        if (btn && btnText) {
+          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
+          btnText.textContent = 'Hubungkan USB';
+        }
+      }
+    };
   </script>
 </body>
 </html>
