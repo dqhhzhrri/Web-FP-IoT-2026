@@ -125,16 +125,28 @@
   <div class="flex-1 flex flex-col min-w-0">
 
     <!-- TOP BAR -->
-    <header class="h-16 bg-white border-b border-slate-200/80 px-6 flex items-center justify-between sticky top-0 z-20">
-      <div class="flex items-center gap-3">
-        <h2 id="pageTitle" class="text-lg font-bold text-slate-900">Overview</h2>
+    <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
+      <div class="flex items-center gap-2.5 sm:gap-3">
+        <!-- Tombol Hamburger Mobile -->
+        <button
+          type="button"
+          onclick="toggleMobileSidebar(true)"
+          class="md:hidden p-2 -ml-1 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
+          aria-label="Buka Menu"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <h2 id="pageTitle" class="text-base sm:text-lg font-bold text-slate-900">Overview</h2>
         <span id="liveBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
           <span id="liveDot" class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
           <span id="liveText">Menunggu Perangkat...</span>
         </span>
       </div>
 
-      <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 sm:gap-3">
         <!-- Search Sensor -->
         <div class="relative hidden sm:block">
           <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
@@ -188,16 +200,16 @@
     </header>
 
     <!-- MAIN BODY -->
-    <main class="p-6 max-w-[1400px] w-full mx-auto space-y-6">
+    <main class="p-4 sm:p-6 max-w-[1400px] w-full mx-auto space-y-5 sm:space-y-6">
 
       <!-- WELCOME HEADER + ACTION BUTTONS -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">Welcome back to Cabin Nose!</h1>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Welcome back to Cabin Nose!</h1>
           <p class="text-xs text-slate-500 mt-0.5">Pemantauan kualitas udara kabin mobil secara real-time dari sensor E-Nose</p>
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
           <div class="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-2 shadow-2xs">
             <span>Update Terakhir</span>
             <span class="text-slate-300">|</span>
@@ -211,13 +223,13 @@
       </div>
 
       <!-- ==================== SECTION: OVERVIEW ==================== -->
-      <div id="section-overview" class="space-y-6">
+      <div id="section-overview" class="space-y-5 sm:space-y-6">
 
         <!-- 4 TOP SUMMARY CARDS -->
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
 
           <!-- Card 1: Status Kualitas Udara Kabin -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
             <div class="flex items-center justify-between text-slate-500">
               <div class="flex items-center gap-2 text-xs font-semibold">
                 <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
@@ -241,7 +253,7 @@
           </div>
 
           <!-- Card 2: Active Sensor Array -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
             <div class="flex items-center justify-between text-slate-500">
               <div class="flex items-center gap-2 text-xs font-semibold">
                 <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -268,7 +280,7 @@
           </div>
 
           <!-- Card 3: Peak Gas Concentration -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
             <div class="flex items-center justify-between text-slate-500">
               <div class="flex items-center gap-2 text-xs font-semibold">
                 <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
@@ -292,7 +304,7 @@
           </div>
 
           <!-- Card 4: Data Samples -->
-          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
             <div class="flex items-center justify-between text-slate-500">
               <div class="flex items-center gap-2 text-xs font-semibold">
                 <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
@@ -320,8 +332,8 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
 
           <!-- Grafik Tren Gas -->
-          <div class="lg:col-span-2 bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between mb-4">
+          <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Gas Concentration Trends</h3>
                 <p class="text-xs text-slate-500">Grafik pergerakan real-time 6 sensor MQ (nilai MQ-3 dikalikan 100 untuk skala grafik)</p>
@@ -329,13 +341,13 @@
               <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">Last 50 samples &rsaquo;</span>
             </div>
 
-            <div class="relative h-72 w-full">
+            <div class="relative h-64 sm:h-72 w-full">
               <canvas id="gasTrendChart"></canvas>
             </div>
           </div>
 
           <!-- Recent Activities -->
-          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-2xs flex flex-col">
+          <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-2xs flex flex-col">
             <div class="flex items-center justify-between mb-4">
               <h3 class="text-base font-bold text-slate-900">Recent Activities</h3>
               <button onclick="switchTab('logs')" class="text-xs font-semibold text-blue-600 hover:underline">View All &rsaquo;</button>
@@ -351,7 +363,7 @@
 
         <!-- BOTTOM ROW: RINGKASAN 6 KARTU SENSOR MQ -->
         <div>
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 class="text-sm font-bold text-slate-800">Detail 6-Channel Sensor Array</h3>
             <span class="text-xs text-slate-500">Pemantauan konsentrasi masing-masing gas kabin</span>
           </div>
@@ -361,7 +373,7 @@
 
       <!-- ==================== SECTION: 6-MQ SENSORS TAB ==================== -->
       <div id="section-sensors" class="hidden space-y-4">
-        <div class="bg-white p-5 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="font-bold text-slate-900">Konfigurasi Slot Fisik PCB E-Nose ESP32-C3</h3>
             <p class="text-xs text-slate-500">Pemetaan resistor beban (RL) dan ambang batas keselamatan tiap kanal sensor MQ</p>
@@ -373,7 +385,7 @@
 
       <!-- ==================== SECTION: DATA LOGS TAB ==================== -->
       <div id="section-logs" class="hidden bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-2xs">
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+        <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="font-bold text-slate-900">Riwayat Pembacaan Sensor (50 Sampel Terakhir)</h3>
             <p class="text-xs text-slate-500">Catatan kronologis kondisi udara kabin mobil</p>
@@ -384,14 +396,14 @@
           <table class="w-full text-left border-collapse text-xs">
             <thead>
               <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                <th class="py-3 px-4">Waktu</th>
-                <th class="py-3 px-4">Status</th>
-                <th class="py-3 px-4">MQ-2 (Asap)</th>
-                <th class="py-3 px-4">MQ-3 (Alkohol)</th>
-                <th class="py-3 px-4">MQ-135 (VOC)</th>
-                <th class="py-3 px-4">MQ-7 (CO)</th>
-                <th class="py-3 px-4">MQ-9 (HC)</th>
-                <th class="py-3 px-4">MQ-4 (CH4)</th>
+                <th class="py-3 px-4 whitespace-nowrap">Waktu</th>
+                <th class="py-3 px-4 whitespace-nowrap">Status</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-2 (Asap)</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-3 (Alkohol)</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-135 (VOC)</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-7 (CO)</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-9 (HC)</th>
+                <th class="py-3 px-4 whitespace-nowrap">MQ-4 (CH4)</th>
               </tr>
             </thead>
             <tbody id="logsTableBody" class="divide-y divide-slate-100 mono">
