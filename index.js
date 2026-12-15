@@ -17,6 +17,29 @@ const SENSOR_FIELDS = {
   mq4_metana_ppm: 'mq4_metana_ppm'
 };
 
+// Alias nama key agar mendukung variasi format JSON dari ESP32-C3 / Arduino
+const SENSOR_ALIASES = {
+  mq2_asap_ppm: ['mq2_asap_ppm', 'mq2'],
+  mq3_alkohol_mgl: ['mq3_alkohol_mgl', 'mq3'],
+  mq135_voc_ppm: ['mq135_voc_ppm', 'mq135'],
+  mq7_co_ppm: ['mq7_co_ppm', 'mq7'],
+  mq9_hidrokarbon_ppm: ['mq9_hidrokarbon_ppm', 'mq9_hc_ppm', 'mq9'],
+  mq4_metana_ppm: ['mq4_metana_ppm', 'mq4_ch4_ppm', 'mq4']
+};
+
+const ALLOWED_STATUSES = new Set(['AMAN', 'WASPADA', 'BAHAYA']);
+
+// Ambang batas tiap sensor untuk menentukan status AMAN / WASPADA / BAHAYA.
+// Format: [batas WASPADA, batas BAHAYA]
+const STATUS_THRESHOLDS = {
+  mq2_asap_ppm: [150, 300],
+  mq3_alkohol_mgl: [0.12, 0.25],
+  mq135_voc_ppm: [200, 400],
+  mq7_co_ppm: [15, 35],
+  mq9_hidrokarbon_ppm: [200, 300],
+  mq4_metana_ppm: [200, 300]
+};
+
 const KV_REST_API_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || '';
 const KV_REST_API_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || '';
 const STORE_KEYS = {
@@ -41,14 +64,26 @@ const readingHistory = [];
 const savedSessions = [];
 const store = createStore();
 
+function isValidReading(record) {
+  return Boolean(
+    record &&
+    typeof record === 'object' &&
+    typeof record.timestamp === 'string' &&
+    record.sensors &&
+    typeof record.sensors === 'object' &&
+    typeof record.sensors.mq2_asap_ppm === 'number'
+  );
+}
+
 async function mergePersistedReadings() {
   if (!store) {
     return;
   }
 
   try {
-    if (!latestReading) {
-      latestReading = await store.get(STORE_KEYS.latest);
+    if (!isValidReading(latestReading)) {
+      const persistedLatest = await store.get(STORE_KEYS.latest);
+      latestReading = isValidReading(persistedLatest) ? persistedLatest : null;
     }
 
     const persistedHistory = parseStoredArray(await store.get(STORE_KEYS.history));
@@ -60,17 +95,20 @@ async function mergePersistedReadings() {
     const recordId = record => record.id || `${record.device}:${record.timestamp}`;
 
     for (const record of [...readingHistory, ...persistedHistory]) {
-      byTimestamp.set(recordId(record), record);
+      if (isValidReading(record)) {
+        byTimestamp.set(recordId(record), record);
+      }
     }
 
     const merged = Array.from(byTimestamp.values())
-      .filter(record => record && record.timestamp)
       .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
       .slice(-MAX_HISTORY);
 
     readingHistory.length = 0;
     readingHistory.push(...merged);
-    latestReading = latestReading || merged[merged.length - 1];
+    if (!isValidReading(latestReading)) {
+      latestReading = merged[merged.length - 1] || null;
+    }
   } catch (error) {
     console.error('Gagal memuat data dari KV, lanjut memakai data lokal saja:', error.message);
   }
@@ -139,18 +177,23 @@ function toNumber(value) {
   return Number.isFinite(number) ? number : null;
 }
 
+function extractSensorValue(rawObj, canonicalField) {
+  const aliases = SENSOR_ALIASES[canonicalField] || [canonicalField];
+  for (const key of aliases) {
+    const val = toNumber(rawObj[key]);
+    if (val !== null) {
+      return val;
+    }
+  }
+  return null;
+}
+
 function parseStoredArray(value) {
   if (!Array.isArray(value)) {
     return [];
   }
 
-  return value.filter(record =>
-    record
-    && typeof record.timestamp === 'string'
-    && typeof record.device === 'string'
-    && record.sensors
-    && Object.keys(record.sensors).length > 0
-  );
+  return value.filter(record => isValidReading(record));
 }
 
 function normalizeSensorPayload(rawSensors) {
@@ -160,7 +203,7 @@ function normalizeSensorPayload(rawSensors) {
 
   const sensors = {};
   for (const [field, storedName] of Object.entries(SENSOR_FIELDS)) {
-    const value = toNumber(rawSensors[field]);
+    const value = extractSensorValue(rawSensors, field);
     if (value === null) {
       return null;
     }
@@ -168,6 +211,31 @@ function normalizeSensorPayload(rawSensors) {
   }
 
   return sensors;
+}
+
+function deriveStatusFromSensors(sensors) {
+  let status = 'AMAN';
+  for (const [field, [warn, danger]] of Object.entries(STATUS_THRESHOLDS)) {
+    const value = sensors[field];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (value >= danger) {
+      return 'BAHAYA';
+    }
+    if (value >= warn) {
+      status = 'WASPADA';
+    }
+  }
+  return status;
+}
+
+function resolveStatus(rawStatus, sensors) {
+  const provided = typeof rawStatus === 'string' ? rawStatus.trim().toUpperCase() : '';
+  if (ALLOWED_STATUSES.has(provided)) {
+    return provided;
+  }
+  return deriveStatusFromSensors(sensors);
 }
 
 function normalizeReadingItem(item) {
@@ -178,8 +246,9 @@ function normalizeReadingItem(item) {
   const timestamp = typeof item.timestamp === 'string' && item.timestamp.trim()
     ? item.timestamp.trim()
     : new Date().toISOString();
-  const device = typeof item.device === 'string' && item.device.trim()
-    ? item.device.trim()
+  const rawDevice = item.device || item.deviceId;
+  const device = typeof rawDevice === 'string' && rawDevice.trim()
+    ? rawDevice.trim()
     : 'CABIN_NOSE_01';
   const sensors = normalizeSensorPayload(item.sensors || item);
 
@@ -187,7 +256,9 @@ function normalizeReadingItem(item) {
     return null;
   }
 
-  return { timestamp, device, sensors };
+  const status = resolveStatus(item.status, sensors);
+
+  return { timestamp, device, status, sensors };
 }
 
 function parseStoredSessions(value) {
@@ -231,7 +302,18 @@ function createStore() {
   return {
     async get(key) {
       const data = await request(`/get/${key}`, { cache: 'no-store' });
-      return data && typeof data.result === 'string' ? JSON.parse(data.result) : null;
+      if (!data || data.result === null || data.result === undefined) {
+        return null;
+      }
+      if (typeof data.result === 'string') {
+        try {
+          const parsed = JSON.parse(data.result);
+          return typeof parsed === 'string' ? JSON.parse(parsed) : parsed;
+        } catch {
+          return null;
+        }
+      }
+      return data.result;
     },
 
     async set(key, value) {
@@ -243,24 +325,32 @@ function createStore() {
   };
 }
 
-// DTO untuk client. Hanya meneruskan data yang memang dipakai di frontend.
-// Field internal seperti id dan properti lain dari payload perangkat tidak dibocorkan.
+// DTO untuk client dengan perlindungan anti-crash jika data kosong/rusak.
 function toClientReading(record) {
+  if (!isValidReading(record)) {
+    return null;
+  }
+
   return {
     timestamp: record.timestamp,
-    device: record.device,
+    device: record.device || 'CABIN_NOSE_01',
+    status: record.status || 'AMAN',
     sensors: {
-      mq2_asap_ppm: record.sensors.mq2_asap_ppm,
-      mq3_alkohol_mgl: record.sensors.mq3_alkohol_mgl,
-      mq135_voc_ppm: record.sensors.mq135_voc_ppm,
-      mq7_co_ppm: record.sensors.mq7_co_ppm,
-      mq9_hidrokarbon_ppm: record.sensors.mq9_hidrokarbon_ppm,
-      mq4_metana_ppm: record.sensors.mq4_metana_ppm
+      mq2_asap_ppm: Number(record.sensors.mq2_asap_ppm ?? 0),
+      mq3_alkohol_mgl: Number(record.sensors.mq3_alkohol_mgl ?? 0),
+      mq135_voc_ppm: Number(record.sensors.mq135_voc_ppm ?? 0),
+      mq7_co_ppm: Number(record.sensors.mq7_co_ppm ?? 0),
+      mq9_hidrokarbon_ppm: Number(record.sensors.mq9_hidrokarbon_ppm ?? 0),
+      mq4_metana_ppm: Number(record.sensors.mq4_metana_ppm ?? 0)
     }
   };
 }
 
 function toClientSession(session) {
+  const safeReadings = Array.isArray(session.readings)
+    ? session.readings.map(toClientReading).filter(Boolean)
+    : [];
+
   return {
     id: session.id,
     name: session.name,
@@ -269,25 +359,25 @@ function toClientSession(session) {
     startedAt: session.startedAt,
     endedAt: session.endedAt,
     durationSec: session.durationSec,
-    sampleCount: session.readings.length,
-    readings: session.readings.map(toClientReading)
+    sampleCount: safeReadings.length,
+    readings: safeReadings
   };
 }
 
-// 1. POST: Terima data asli dari ESP32-C3/Arduino.
+// 1. POST: Terima data asli dari ESP32-C3/Arduino (mendukung format datar maupun bersarang).
 app.post('/api/cabin-nose', async (req, res) => {
   const body = req.body || {};
-  const device = typeof body.device === 'string' ? body.device.trim() : '';
+  const rawDevice = body.device || body.deviceId;
+  const device = typeof rawDevice === 'string' && rawDevice.trim()
+    ? rawDevice.trim()
+    : 'CABIN_NOSE_01';
 
-  if (!device) {
-    return res.status(400).json({ error: 'Payload JSON tidak lengkap: device wajib diisi' });
-  }
-
+  const sourcePayload = body.sensors && typeof body.sensors === 'object' ? body.sensors : body;
   const sensors = {};
   const missingFields = [];
 
   for (const [field, storedName] of Object.entries(SENSOR_FIELDS)) {
-    const value = toNumber(body[field]);
+    const value = extractSensorValue(sourcePayload, field);
 
     if (value === null) {
       missingFields.push(field);
@@ -304,10 +394,13 @@ app.post('/api/cabin-nose', async (req, res) => {
     });
   }
 
+  const status = resolveStatus(body.status, sensors);
+
   const record = {
     id: Date.now(),
     timestamp: new Date().toISOString(),
     device,
+    status,
     sensors
   };
 
@@ -317,7 +410,7 @@ app.post('/api/cabin-nose', async (req, res) => {
     readingHistory.shift();
   }
 
-  console.log(`[${record.timestamp}] Data masuk dari ${device}`);
+  console.log(`[${record.timestamp}] Data masuk dari ${device} | Status: ${status}`);
 
   await persistReadings();
 
@@ -331,18 +424,19 @@ app.post('/api/cabin-nose', async (req, res) => {
 app.get('/api/cabin-nose/latest', async (req, res) => {
   await mergePersistedReadings();
 
-  if (!latestReading) {
+  const clientData = toClientReading(latestReading);
+  if (!clientData) {
     return res.status(404).json({ message: 'Belum ada data dari alat E-Nose' });
   }
 
-  res.json(toClientReading(latestReading));
+  res.json(clientData);
 });
 
 // 3. GET: Riwayat data untuk grafik trafik, sudah difilter per record.
 app.get('/api/cabin-nose/history', async (req, res) => {
   await mergePersistedReadings();
 
-  res.json(readingHistory.map(toClientReading));
+  res.json(readingHistory.map(toClientReading).filter(Boolean));
 });
 
 // 4. Sesi Perekaman & Import History
