@@ -28,7 +28,7 @@ parser.on('data', async (line) => {
       body: JSON.stringify(payload)
     });
     const result = await res.json();
-    console.log(`[${res.status}] Data sensor masuk -> Status: ${payload.status}`);
+    console.log(`[${res.status}] Data sensor masuk -> Device: ${payload.device || 'E-Nose'}`);
   } catch (err) {
     console.error('Gagal meneruskan data serial:', err.message);
   }

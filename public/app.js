@@ -1,14 +1,31 @@
 // Definisi Metadata 6 Sensor MQ
 const SENSORS_META = [
-  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350, warn: 150, danger: 300, dec: 1, color: '#f97316' },
-  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35,warn: 0.12,danger: 0.25,dec: 3, color: '#8b5cf6' },
-  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500, warn: 200, danger: 400, dec: 1, color: '#06b6d4' },
-  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,  warn: 15,  danger: 35,  dec: 1, color: '#ef4444' },
-  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#eab308' },
-  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#10b981' }
+  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350,  dec: 1, color: '#f97316' },
+  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, dec: 3, color: '#8b5cf6' },
+  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500,  dec: 1, color: '#06b6d4' },
+  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,   dec: 1, color: '#ef4444' },
+  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350,  dec: 1, color: '#eab308' },
+  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350,  dec: 1, color: '#10b981' }
 ];
 
+const SESSIONS_STORAGE_KEY = 'cabin_nose_sessions_v1';
+
 let cachedHistory = [];
+let latestReadingCache = null;
+let savedSessions = [];
+let selectedSessionId = null;
+
+// State Sesi Perekaman (idle | recording | paused)
+const activeSession = {
+  state: 'idle',
+  name: '',
+  startedAt: null,
+  segmentStartedMs: 0,
+  elapsedMs: 0,
+  timerId: null,
+  readings: [],
+  capturedKeys: new Set()
+};
 
 // Setup Chart.js dengan gaya smooth spline & tooltip terang
 const ctx = document.getElementById('gasTrendChart').getContext('2d');
@@ -66,6 +83,90 @@ function getApiBase() {
   return window.location.origin;
 }
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDuration(totalSeconds) {
+  const safeSec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
+  const hours = String(Math.floor(safeSec / 3600)).padStart(2, '0');
+  const minutes = String(Math.floor((safeSec % 3600) / 60)).padStart(2, '0');
+  const seconds = String(safeSec % 60).padStart(2, '0');
+  return `${hours}:${minutes}:${seconds}`;
+}
+
+function formatDateTime(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return isoString || '-';
+  }
+  return date.toLocaleString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+function formatTimeOnly(isoString) {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return isoString || '-';
+  }
+  return date.toLocaleTimeString('id-ID', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+  });
+}
+
+function makeReadingKey(reading) {
+  return `${reading.timestamp}|${reading.device || 'CABIN_NOSE_01'}`;
+}
+
+function getActiveSessionElapsedSeconds() {
+  let totalMs = activeSession.elapsedMs;
+  if (activeSession.state === 'recording' && activeSession.segmentStartedMs > 0) {
+    totalMs += Date.now() - activeSession.segmentStartedMs;
+  }
+  return Math.floor(totalMs / 1000);
+}
+
+function loadLocalSessions() {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (_) {
+    return [];
+  }
+}
+
+function saveLocalSessions(sessions) {
+  try {
+    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+  } catch (_) {}
+}
+
+function mergeSessionsLists(serverList, localList) {
+  const byId = new Map();
+  for (const session of [...localList, ...serverList]) {
+    if (session && session.id && Array.isArray(session.readings)) {
+      byId.set(session.id, session);
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.startedAt || 0) - new Date(a.startedAt || 0)
+  );
+}
+
 // Render Kartu Sensor ke Container
 function renderSensorCards(sensorsData = {}) {
   const filterText = (document.getElementById('searchInput')?.value || '').toLowerCase();
@@ -75,21 +176,11 @@ function renderSensorCards(sensorsData = {}) {
     const val = Number(sensorsData[m.key] || 0);
     const pct = Math.min(100, Math.max(0, (val / m.max) * 100));
 
-    let badgeClass = 'bg-emerald-50 text-emerald-700';
-    let badgeText = 'Normal';
-    if (val >= m.danger) {
-      badgeClass = 'bg-rose-50 text-rose-700';
-      badgeText = 'Bahaya';
-    } else if (val >= m.warn) {
-      badgeClass = 'bg-amber-50 text-amber-700';
-      badgeText = 'Waspada';
-    }
-
     return `
       <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:border-blue-300 transition">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 mono">${m.code}</span>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${badgeText}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 text-slate-500 mono">${m.unit}</span>
         </div>
         <div class="mt-3">
           <div class="text-xs font-semibold text-slate-700">${m.name}</div>
@@ -103,8 +194,8 @@ function renderSensorCards(sensorsData = {}) {
           <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background-color:${m.color}"></div>
         </div>
         <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 mono">
-          <span>Waspada: ${m.warn}</span>
-          <span>Bahaya: ${m.danger} ${m.unit}</span>
+          <span>Skala: 0</span>
+          <span>Maks: ${m.max} ${m.unit}</span>
         </div>
       </div>
     `;
@@ -119,42 +210,257 @@ function filterSensors() {
   renderSensorCards(latest);
 }
 
-// Update Tampilan KPI & Status
+// Update Tampilan Kontrol Sesi & KPI Kartu 1
+function updateSessionUI() {
+  const elapsedSec = getActiveSessionElapsedSeconds();
+  const formattedTime = formatDuration(elapsedSec);
+  const sampleCount = activeSession.readings.length;
+
+  const timerDisplay = document.getElementById('sessionTimerDisplay');
+  const sampleDisplay = document.getElementById('sessionSampleCount');
+  const stateBadge = document.getElementById('sessionStateBadge');
+  const stateDot = document.getElementById('sessionStateDot');
+  const stateText = document.getElementById('sessionStateText');
+  const startBtn = document.getElementById('btnSessionStart');
+  const startBtnText = document.getElementById('btnSessionStartText');
+  const pauseBtn = document.getElementById('btnSessionPause');
+  const stopBtn = document.getElementById('btnSessionStop');
+  const nameInput = document.getElementById('sessionNameInput');
+
+  const kpiState = document.getElementById('kpiSessionState');
+  const kpiDuration = document.getElementById('kpiSessionDuration');
+  const kpiPill = document.getElementById('kpiSessionPill');
+
+  if (timerDisplay) timerDisplay.textContent = formattedTime;
+  if (sampleDisplay) sampleDisplay.textContent = String(sampleCount);
+  if (kpiDuration) kpiDuration.textContent = formattedTime;
+
+  if (activeSession.state === 'recording') {
+    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+    if (stateText) stateText.textContent = 'Merekam Sesi';
+    if (startBtn) startBtn.disabled = true;
+    if (startBtnText) startBtnText.textContent = 'Start';
+    if (pauseBtn) pauseBtn.disabled = false;
+    if (stopBtn) stopBtn.disabled = false;
+    if (nameInput) nameInput.disabled = false;
+
+    if (kpiState) {
+      kpiState.textContent = 'MEREKAM';
+      kpiState.className = 'text-2xl font-extrabold text-emerald-600';
+    }
+    if (kpiPill) {
+      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
+      kpiPill.textContent = `${sampleCount} sampel terekam pada sesi aktif`;
+    }
+  } else if (activeSession.state === 'paused') {
+    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+    if (stateText) stateText.textContent = 'Dijeda';
+    if (startBtn) startBtn.disabled = false;
+    if (startBtnText) startBtnText.textContent = 'Lanjutkan';
+    if (pauseBtn) pauseBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+    if (nameInput) nameInput.disabled = false;
+
+    if (kpiState) {
+      kpiState.textContent = 'DIJEDA';
+      kpiState.className = 'text-2xl font-extrabold text-amber-600';
+    }
+    if (kpiPill) {
+      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700';
+      kpiPill.textContent = `${sampleCount} sampel sementara tersimpan`;
+    }
+  } else {
+    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
+    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
+    if (stateText) stateText.textContent = 'Belum Dimulai';
+    if (startBtn) startBtn.disabled = false;
+    if (startBtnText) startBtnText.textContent = 'Start';
+    if (pauseBtn) pauseBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = true;
+    if (nameInput) nameInput.disabled = false;
+
+    if (kpiState) {
+      kpiState.textContent = 'SIAP';
+      kpiState.className = 'text-2xl font-extrabold text-slate-900';
+    }
+    if (kpiPill) {
+      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600';
+      kpiPill.textContent = `${savedSessions.length} sesi tersimpan di riwayat`;
+    }
+  }
+}
+
+function startSessionTimer() {
+  if (activeSession.timerId) {
+    clearInterval(activeSession.timerId);
+  }
+  activeSession.timerId = setInterval(updateSessionUI, 1000);
+}
+
+function stopSessionTimer() {
+  if (activeSession.timerId) {
+    clearInterval(activeSession.timerId);
+    activeSession.timerId = null;
+  }
+}
+
+function captureReadingsIntoSession(historyList) {
+  if (activeSession.state !== 'recording' || !Array.isArray(historyList) || !historyList.length) {
+    return;
+  }
+
+  let added = false;
+  for (const item of historyList) {
+    if (!item || !item.timestamp || !item.sensors) continue;
+    const itemMs = new Date(item.timestamp).getTime();
+    if (Number.isFinite(itemMs) && itemMs < activeSession.segmentStartedMs - 500) {
+      continue;
+    }
+    const key = makeReadingKey(item);
+    if (!activeSession.capturedKeys.has(key)) {
+      activeSession.capturedKeys.add(key);
+      activeSession.readings.push({
+        timestamp: item.timestamp,
+        device: item.device || 'CABIN_NOSE_01',
+        sensors: { ...item.sensors }
+      });
+      added = true;
+    }
+  }
+
+  if (added) {
+    updateSessionUI();
+  }
+}
+
+function startSession() {
+  const nameInput = document.getElementById('sessionNameInput');
+  if (activeSession.state === 'idle') {
+    const now = new Date();
+    activeSession.startedAt = now.toISOString();
+    activeSession.elapsedMs = 0;
+    activeSession.readings = [];
+    activeSession.capturedKeys = new Set();
+    activeSession.name = (nameInput?.value || '').trim();
+    if (latestReadingCache) {
+      const initialKey = makeReadingKey(latestReadingCache);
+      activeSession.capturedKeys.add(initialKey);
+      activeSession.readings.push({
+        timestamp: latestReadingCache.timestamp,
+        device: latestReadingCache.device || 'CABIN_NOSE_01',
+        sensors: { ...latestReadingCache.sensors }
+      });
+    }
+  } else if (activeSession.state === 'paused') {
+    activeSession.name = (nameInput?.value || '').trim() || activeSession.name;
+  } else {
+    return;
+  }
+
+  activeSession.state = 'recording';
+  activeSession.segmentStartedMs = Date.now();
+  startSessionTimer();
+  updateSessionUI();
+}
+
+function pauseSession() {
+  if (activeSession.state !== 'recording') {
+    return;
+  }
+  activeSession.elapsedMs += Date.now() - activeSession.segmentStartedMs;
+  activeSession.segmentStartedMs = 0;
+  activeSession.state = 'paused';
+  stopSessionTimer();
+  updateSessionUI();
+}
+
+async function persistSessionRecord(sessionPayload) {
+  const base = getApiBase();
+  let storedSession = {
+    ...sessionPayload,
+    sampleCount: sessionPayload.readings.length
+  };
+
+  try {
+    const res = await fetch(`${base}/api/cabin-nose/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(sessionPayload)
+    });
+    if (res.ok) {
+      const body = await res.json();
+      if (body && body.data) {
+        storedSession = body.data;
+      }
+    }
+  } catch (err) {
+    console.warn('Server sesi tidak terjangkau, menyimpan ke penyimpanan lokal browser:', err.message);
+  }
+
+  savedSessions = mergeSessionsLists([storedSession], savedSessions);
+  saveLocalSessions(savedSessions);
+  renderSessionsTable();
+  return storedSession;
+}
+
+async function stopSession() {
+  if (activeSession.state === 'idle') {
+    return;
+  }
+
+  if (activeSession.state === 'recording') {
+    activeSession.elapsedMs += Date.now() - activeSession.segmentStartedMs;
+  }
+  stopSessionTimer();
+
+  const nameInput = document.getElementById('sessionNameInput');
+  const customName = (nameInput?.value || activeSession.name || '').trim();
+  const readingsToSave = [...activeSession.readings];
+  const startedAt = activeSession.startedAt || new Date().toISOString();
+  const endedAt = new Date().toISOString();
+  const durationSec = Math.max(0, Math.round(activeSession.elapsedMs / 1000));
+
+  // Reset active session state
+  activeSession.state = 'idle';
+  activeSession.name = '';
+  activeSession.startedAt = null;
+  activeSession.segmentStartedMs = 0;
+  activeSession.elapsedMs = 0;
+  activeSession.readings = [];
+  activeSession.capturedKeys = new Set();
+  if (nameInput) nameInput.value = '';
+
+  if (readingsToSave.length === 0) {
+    updateSessionUI();
+    alert('Sesi dihentikan, tetapi belum ada data sensor yang masuk selama sesi berlangsung.');
+    return;
+  }
+
+  const defaultName = `Sesi ${formatDateTime(startedAt)}`;
+  const sessionPayload = {
+    id: `ses_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    name: customName || defaultName,
+    device: readingsToSave[readingsToSave.length - 1].device || 'CABIN_NOSE_01',
+    source: 'recorded',
+    startedAt,
+    endedAt,
+    durationSec,
+    readings: readingsToSave
+  };
+
+  const saved = await persistSessionRecord(sessionPayload);
+  updateSessionUI();
+  switchTab('logs');
+  viewSessionDetail(saved.id);
+}
+
+// Update Tampilan KPI
 function updateDashboardUI(latest, history) {
   const s = latest.sensors;
-  const devName = latest.device || 'CABIN_NOSE_01';
-  document.getElementById('sidebarDevice').textContent = devName;
+  latestReadingCache = latest;
   document.getElementById('lastSyncClock').textContent = new Date(latest.timestamp).toLocaleTimeString('id-ID');
-
-  // KPI 1: Status Kabin
-  const statusEl = document.getElementById('kpiStatusValue');
-  const pillEl = document.getElementById('kpiStatusPill');
-  const arrowEl = document.getElementById('kpiStatusArrow');
-  const alertDot = document.getElementById('alertIndicator');
-
-  statusEl.textContent = latest.status;
-  if (latest.status === 'BAHAYA') {
-    statusEl.className = 'text-2xl font-extrabold text-rose-600';
-    pillEl.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700';
-    pillEl.textContent = 'Gas berbahaya terdeteksi!';
-    arrowEl.className = 'text-xs font-bold text-rose-600';
-    arrowEl.textContent = '▲ ALERT';
-    alertDot.classList.remove('hidden');
-  } else if (latest.status === 'WASPADA') {
-    statusEl.className = 'text-2xl font-extrabold text-amber-600';
-    pillEl.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700';
-    pillEl.textContent = 'Kualitas udara menurun';
-    arrowEl.className = 'text-xs font-bold text-amber-600';
-    arrowEl.textContent = '▲ WARN';
-    alertDot.classList.remove('hidden');
-  } else {
-    statusEl.className = 'text-2xl font-extrabold text-emerald-600';
-    pillEl.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
-    pillEl.textContent = 'Udara kabin bersih';
-    arrowEl.className = 'text-xs font-bold text-emerald-600';
-    arrowEl.textContent = '● OK';
-    alertDot.classList.add('hidden');
-  }
 
   document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
   document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(1);
@@ -192,23 +498,27 @@ function updateDashboardUI(latest, history) {
 function updateLogsAndActivities(history) {
   const reversed = [...history].reverse();
 
+  if (reversed.length === 0) {
+    document.getElementById('recentActivityList').innerHTML = `
+      <div class="text-center py-10 text-xs text-slate-400">
+        Belum ada aktivitas sensor yang tercatat.
+      </div>
+    `;
+    document.getElementById('logsTableBody').innerHTML = `
+      <tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
+    `;
+    return;
+  }
+
   const actHtml = reversed.slice(0, 6).map(item => {
-    let dotColor = 'bg-emerald-500';
-    let title = `Pembacaan Normal (${item.device})`;
-    if (item.status === 'BAHAYA') {
-      dotColor = 'bg-rose-500';
-      title = `Peringatan Bahaya: Gas Tinggi!`;
-    } else if (item.status === 'WASPADA') {
-      dotColor = 'bg-amber-500';
-      title = `Waspada: Udara Kabin Menurun`;
-    }
-    const timeStr = new Date(item.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const title = `Pembacaan Sensor (${escapeHtml(item.device)})`;
+    const timeStr = formatTimeOnly(item.timestamp);
     const summary = `CO: ${item.sensors.mq7_co_ppm.toFixed(1)} ppm • VOC: ${item.sensors.mq135_voc_ppm.toFixed(0)} ppm`;
 
     return `
       <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
         <div class="flex items-start gap-3 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></span>
           <div class="min-w-0">
             <p class="text-xs font-bold text-slate-800 truncate">${title}</p>
             <p class="text-[11px] text-slate-400 truncate mt-0.5 mono">${summary}</p>
@@ -219,21 +529,13 @@ function updateLogsAndActivities(history) {
     `;
   }).join('');
 
-  if (reversed.length > 0) {
-    document.getElementById('recentActivityList').innerHTML = actHtml;
-  }
+  document.getElementById('recentActivityList').innerHTML = actHtml;
 
   const tableHtml = reversed.map(item => {
-    const badge = item.status === 'BAHAYA'
-      ? 'bg-rose-50 text-rose-700'
-      : item.status === 'WASPADA'
-      ? 'bg-amber-50 text-amber-700'
-      : 'bg-emerald-50 text-emerald-700';
-
     return `
       <tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-4 text-slate-500">${new Date(item.timestamp).toLocaleTimeString('id-ID')}</td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${item.status}</span></td>
+        <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
+        <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
         <td class="py-2.5 px-4">${item.sensors.mq2_asap_ppm.toFixed(1)}</td>
         <td class="py-2.5 px-4">${item.sensors.mq3_alkohol_mgl.toFixed(3)}</td>
         <td class="py-2.5 px-4">${item.sensors.mq135_voc_ppm.toFixed(1)}</td>
@@ -244,8 +546,370 @@ function updateLogsAndActivities(history) {
     `;
   }).join('');
 
-  if (reversed.length > 0) {
-    document.getElementById('logsTableBody').innerHTML = tableHtml;
+  document.getElementById('logsTableBody').innerHTML = tableHtml;
+}
+
+// ==================== RIWAYAT SESI & DETAIL ====================
+async function fetchSessions() {
+  const base = getApiBase();
+  const localList = loadLocalSessions();
+  try {
+    const res = await fetch(`${base}/api/cabin-nose/sessions`);
+    if (res.ok) {
+      const serverList = await res.json();
+      savedSessions = mergeSessionsLists(serverList, localList);
+      saveLocalSessions(savedSessions);
+    } else {
+      savedSessions = localList;
+    }
+  } catch (_) {
+    savedSessions = localList;
+  }
+
+  renderSessionsTable();
+  updateSessionUI();
+}
+
+function renderSessionsTable() {
+  const tbody = document.getElementById('sessionsTableBody');
+  if (!tbody) return;
+
+  if (!savedSessions.length) {
+    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = savedSessions.map(session => {
+    const isSelected = session.id === selectedSessionId;
+    const sourceBadge = session.source === 'imported'
+      ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700">Import</span>'
+      : '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700">Rekaman</span>';
+
+    return `
+      <tr class="${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50'} transition">
+        <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(session.name)}</td>
+        <td class="py-3 px-4 whitespace-nowrap">${sourceBadge}</td>
+        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_01')}</td>
+        <td class="py-3 px-4 mono text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(session.startedAt))}</td>
+        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${formatDuration(session.durationSec)}</td>
+        <td class="py-3 px-4 mono font-semibold text-slate-700 whitespace-nowrap">${session.readings.length} sampel</td>
+        <td class="py-3 px-4 whitespace-nowrap text-right">
+          <div class="inline-flex items-center gap-1.5">
+            <button type="button" onclick="viewSessionDetail('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] transition">Detail</button>
+            <button type="button" onclick="exportSessionCSV('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition">Export CSV</button>
+            <button type="button" onclick="deleteSession('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px] transition">Hapus</button>
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+
+function viewSessionDetail(sessionId) {
+  const session = savedSessions.find(item => item.id === sessionId);
+  const panel = document.getElementById('sessionDetailPanel');
+  if (!session || !panel) return;
+
+  selectedSessionId = session.id;
+  renderSessionsTable();
+
+  document.getElementById('sessionDetailTitle').textContent = session.name;
+  const badge = document.getElementById('sessionDetailBadge');
+  if (session.source === 'imported') {
+    badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-100 text-indigo-700';
+    badge.textContent = 'Import File';
+  } else {
+    badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-700';
+    badge.textContent = 'Rekaman Sesi';
+  }
+
+  document.getElementById('sessionDetailMeta').textContent =
+    `${session.device || 'CABIN_NOSE_01'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
+
+  // Ringkasan rata-rata & maksimum per sensor
+  const summaryContainer = document.getElementById('sessionDetailSummary');
+  summaryContainer.innerHTML = SENSORS_META.map(meta => {
+    const values = session.readings.map(r => Number(r.sensors?.[meta.key] || 0));
+    const avg = values.length ? values.reduce((acc, v) => acc + v, 0) / values.length : 0;
+    const peak = values.length ? Math.max(...values) : 0;
+    return `
+      <div class="bg-white rounded-xl p-3 border border-slate-200/80">
+        <div class="text-[11px] font-bold text-slate-700 mono">${meta.code}</div>
+        <div class="text-[10px] text-slate-400 truncate">${meta.name}</div>
+        <div class="mt-2 flex items-baseline justify-between text-[11px] mono">
+          <span class="text-slate-500">Avg: <strong class="text-slate-800">${avg.toFixed(meta.dec)}</strong></span>
+          <span class="text-slate-500">Max: <strong class="text-blue-600">${peak.toFixed(meta.dec)}</strong></span>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  const detailBody = document.getElementById('sessionDetailTableBody');
+  detailBody.innerHTML = session.readings.map((item, idx) => `
+    <tr class="hover:bg-slate-50">
+      <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
+      <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
+      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_01')}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl).toFixed(3)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm).toFixed(1)}</td>
+    </tr>
+  `).join('');
+
+  panel.classList.remove('hidden');
+  panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closeSessionDetail() {
+  selectedSessionId = null;
+  const panel = document.getElementById('sessionDetailPanel');
+  if (panel) panel.classList.add('hidden');
+  renderSessionsTable();
+}
+
+async function deleteSession(sessionId) {
+  if (!confirm('Hapus sesi ini dari riwayat?')) {
+    return;
+  }
+
+  const base = getApiBase();
+  try {
+    await fetch(`${base}/api/cabin-nose/sessions/${encodeURIComponent(sessionId)}`, {
+      method: 'DELETE'
+    });
+  } catch (_) {}
+
+  savedSessions = savedSessions.filter(item => item.id !== sessionId);
+  saveLocalSessions(savedSessions);
+
+  if (selectedSessionId === sessionId) {
+    closeSessionDetail();
+  } else {
+    renderSessionsTable();
+  }
+  updateSessionUI();
+}
+
+// ==================== UPLOAD / IMPORT DATA KE HISTORY ====================
+function triggerHistoryUpload() {
+  const input = document.getElementById('historyUploadInput');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+function parseCsvLine(line, delimiter) {
+  const cells = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let index = 0; index < line.length; index += 1) {
+    const char = line[index];
+    if (char === '"') {
+      if (inQuotes && line[index + 1] === '"') {
+        current += '"';
+        index += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function normalizeHeaderKey(header) {
+  return String(header || '')
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function mapSensorHeader(normKey) {
+  if (normKey.includes('mq2') || normKey.includes('asap')) return 'mq2_asap_ppm';
+  if (normKey.includes('mq3') || normKey.includes('alkohol') || normKey.includes('alc')) return 'mq3_alkohol_mgl';
+  if (normKey.includes('mq135') || normKey.includes('voc')) return 'mq135_voc_ppm';
+  if (normKey.includes('mq7') || normKey === 'co' || normKey.includes('coppm')) return 'mq7_co_ppm';
+  if (normKey.includes('mq9') || normKey.includes('hidrokarbon') || normKey === 'hc') return 'mq9_hidrokarbon_ppm';
+  if (normKey.includes('mq4') || normKey.includes('metana') || normKey.includes('ch4')) return 'mq4_metana_ppm';
+  return null;
+}
+
+function parseNumericCell(rawValue) {
+  if (rawValue === null || rawValue === undefined) return null;
+  const cleaned = String(rawValue).trim().replace(',', '.');
+  if (!cleaned) return null;
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : null;
+}
+
+function parseCsvToReadings(csvText) {
+  const rawLines = csvText
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean);
+
+  if (rawLines.length < 2) {
+    throw new Error('File CSV harus berisi header dan minimal 1 baris data.');
+  }
+
+  const headerLine = rawLines[0];
+  const commaCount = (headerLine.match(/,/g) || []).length;
+  const semiCount = (headerLine.match(/;/g) || []).length;
+  const delimiter = semiCount > commaCount ? ';' : ',';
+
+  const headers = parseCsvLine(headerLine, delimiter).map(normalizeHeaderKey);
+  const timestampIdx = headers.findIndex(h => h.includes('timestamp') || h.includes('waktu') || h === 'time' || h === 'date');
+  const deviceIdx = headers.findIndex(h => h.includes('device') || h.includes('perangkat') || h.includes('unit'));
+
+  const sensorIndices = {};
+  headers.forEach((h, idx) => {
+    const field = mapSensorHeader(h);
+    if (field && sensorIndices[field] === undefined) {
+      sensorIndices[field] = idx;
+    }
+  });
+
+  const requiredFields = SENSORS_META.map(m => m.key);
+  const missingCols = requiredFields.filter(field => sensorIndices[field] === undefined);
+  if (missingCols.length > 0) {
+    throw new Error(`Kolom sensor tidak lengkap pada CSV (${missingCols.join(', ')}).`);
+  }
+
+  const readings = [];
+  for (let rowIdx = 1; rowIdx < rawLines.length; rowIdx += 1) {
+    const cols = parseCsvLine(rawLines[rowIdx], delimiter);
+    const sensors = {};
+    let validRow = true;
+
+    for (const field of requiredFields) {
+      const num = parseNumericCell(cols[sensorIndices[field]]);
+      if (num === null) {
+        validRow = false;
+        break;
+      }
+      sensors[field] = num;
+    }
+
+    if (!validRow) continue;
+
+    const rawTimestamp = timestampIdx >= 0 ? cols[timestampIdx] : '';
+    const parsedDate = rawTimestamp ? new Date(rawTimestamp) : null;
+    const timestamp = parsedDate && !Number.isNaN(parsedDate.getTime())
+      ? parsedDate.toISOString()
+      : (rawTimestamp || new Date(Date.now() + rowIdx * 1000).toISOString());
+    const device = deviceIdx >= 0 && cols[deviceIdx] ? cols[deviceIdx] : 'IMPORT_CSV';
+
+    readings.push({ timestamp, device, sensors });
+  }
+
+  if (!readings.length) {
+    throw new Error('Tidak ditemukan baris data sensor yang valid di dalam file CSV.');
+  }
+
+  return readings;
+}
+
+function parseJsonToReadings(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  let sourceArray = [];
+  let customName = '';
+
+  if (Array.isArray(parsed)) {
+    sourceArray = parsed;
+  } else if (parsed && Array.isArray(parsed.readings)) {
+    sourceArray = parsed.readings;
+    if (typeof parsed.name === 'string') customName = parsed.name.trim();
+  } else if (parsed && Array.isArray(parsed.data)) {
+    sourceArray = parsed.data;
+  } else {
+    throw new Error('Format JSON harus berupa array data pembacaan atau objek sesi dengan properti readings.');
+  }
+
+  const readings = [];
+  const requiredFields = SENSORS_META.map(m => m.key);
+
+  sourceArray.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
+    const sensorSrc = item.sensors && typeof item.sensors === 'object' ? item.sensors : item;
+    const sensors = {};
+
+    for (const field of requiredFields) {
+      const num = parseNumericCell(sensorSrc[field]);
+      if (num === null) return;
+      sensors[field] = num;
+    }
+
+    const timestamp = typeof item.timestamp === 'string' && item.timestamp.trim()
+      ? item.timestamp.trim()
+      : new Date(Date.now() + index * 1000).toISOString();
+    const device = typeof item.device === 'string' && item.device.trim()
+      ? item.device.trim()
+      : 'IMPORT_JSON';
+
+    readings.push({ timestamp, device, sensors });
+  });
+
+  if (!readings.length) {
+    throw new Error('Tidak ditemukan data sensor yang valid di dalam file JSON.');
+  }
+
+  return { readings, customName };
+}
+
+async function handleHistoryUpload(event) {
+  const file = event?.target?.files?.[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const lowerName = file.name.toLowerCase();
+    let readings = [];
+    let importedName = file.name.replace(/\.(csv|json)$/i, '');
+
+    if (lowerName.endsWith('.json') || text.trim().startsWith('{') || text.trim().startsWith('[')) {
+      const result = parseJsonToReadings(text);
+      readings = result.readings;
+      if (result.customName) importedName = result.customName;
+    } else {
+      readings = parseCsvToReadings(text);
+    }
+
+    const startedAt = readings[0].timestamp;
+    const endedAt = readings[readings.length - 1].timestamp;
+    const startMs = new Date(startedAt).getTime();
+    const endMs = new Date(endedAt).getTime();
+    const durationSec = Number.isFinite(startMs) && Number.isFinite(endMs) && endMs >= startMs
+      ? Math.round((endMs - startMs) / 1000)
+      : Math.max(0, (readings.length - 1) * 2);
+
+    const sessionPayload = {
+      id: `imp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      name: importedName || `Import ${formatDateTime(new Date().toISOString())}`,
+      device: readings[readings.length - 1].device || 'IMPORT_DATA',
+      source: 'imported',
+      startedAt,
+      endedAt,
+      durationSec,
+      readings
+    };
+
+    const saved = await persistSessionRecord(sessionPayload);
+    updateSessionUI();
+    viewSessionDetail(saved.id);
+  } catch (err) {
+    alert('Gagal mengimpor file: ' + err.message);
   }
 }
 
@@ -274,6 +938,7 @@ async function fetchDashboardData() {
       gasChart.update('none');
 
       updateLogsAndActivities(cachedHistory);
+      captureReadingsIntoSession(cachedHistory);
     }
 
     if (resLatest.ok) {
@@ -317,16 +982,11 @@ function switchTab(tabName) {
 }
 
 // Export Riwayat ke CSV
-function exportCSV() {
-  if (!cachedHistory.length) {
-    alert('Belum ada data sensor untuk diunduh.');
-    return;
-  }
-  const headers = ['Timestamp,Device,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
-  const rows = cachedHistory.map(r => [
-    r.timestamp,
-    r.device,
-    r.status,
+function buildReadingsCsv(readings) {
+  const headers = ['Timestamp,Device,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
+  const rows = readings.map(r => [
+    `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
+    `"${String(r.device ?? 'CABIN_NOSE_01').replace(/"/g, '""')}"`,
     r.sensors.mq2_asap_ppm,
     r.sensors.mq3_alkohol_mgl,
     r.sensors.mq135_voc_ppm,
@@ -334,29 +994,53 @@ function exportCSV() {
     r.sensors.mq9_hidrokarbon_ppm,
     r.sensors.mq4_metana_ppm
   ].join(','));
+  return headers.concat(rows).join('\n');
+}
 
-  const blob = new Blob([headers.concat(rows).join('\n')], { type: 'text/csv;charset=utf-8;' });
+function downloadCsvFile(csvContent, filename) {
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `CabinNose_Report_${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = filename;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function sanitizeFilePart(text) {
+  return String(text || 'sesi')
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 60) || 'sesi';
+}
 
-// Generate Dummy Data ke Server (50 sampel, timestamp 2 detik mundur)
-async function generateDemoData() {
-  const base = getApiBase();
-  try {
-    const res = await fetch(`${base}/api/cabin-nose/demo`, { method: 'POST' });
-    if (!res.ok) {
-      const error = await res.json().catch(() => ({}));
-      throw new Error(error.message || 'Gagal memuat data dummy');
-    }
-    await fetchDashboardData();
-  } catch (err) {
-    alert('Gagal memuat data dummy: ' + err.message);
+function exportCSV() {
+  if (!cachedHistory.length) {
+    alert('Belum ada data sensor untuk diunduh.');
+    return;
   }
+  const csvContent = buildReadingsCsv(cachedHistory);
+  downloadCsvFile(csvContent, `CabinNose_Live_${new Date().toISOString().slice(0, 10)}.csv`);
+}
+
+function exportSessionCSV(sessionId) {
+  const session = savedSessions.find(item => item.id === sessionId);
+  if (!session || !session.readings.length) {
+    alert('Data sesi tidak tersedia untuk diunduh.');
+    return;
+  }
+  const csvContent = buildReadingsCsv(session.readings);
+  const datePart = (session.startedAt || new Date().toISOString()).slice(0, 10);
+  downloadCsvFile(csvContent, `CabinNose_${sanitizeFilePart(session.name)}_${datePart}.csv`);
+}
+
+function exportSelectedSessionCSV() {
+  if (!selectedSessionId) {
+    alert('Pilih sesi terlebih dahulu.');
+    return;
+  }
+  exportSessionCSV(selectedSessionId);
 }
 
 // Reset Data di Server
@@ -372,5 +1056,7 @@ async function resetData() {
 
 // Inisialisasi Awal & Interval Polling 2 Detik
 renderSensorCards({});
+updateSessionUI();
+fetchSessions();
 fetchDashboardData();
 setInterval(fetchDashboardData, 2000);
