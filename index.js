@@ -7,7 +7,6 @@ const PORT = 3000;
 const MAX_HISTORY = 50;
 const MAX_SESSIONS = 100;
 
-// Field sensor yang sah dari perangkat. Field lain yang ikut dikirim diabaikan.
 const SENSOR_FIELDS = {
   mq2_asap_ppm: 'mq2_asap_ppm',
   mq3_alkohol_mgl: 'mq3_alkohol_mgl',
@@ -17,7 +16,6 @@ const SENSOR_FIELDS = {
   mq4_metana_ppm: 'mq4_metana_ppm'
 };
 
-// Alias nama key agar mendukung variasi format JSON dari ESP32-C3 / Arduino
 const SENSOR_ALIASES = {
   mq2_asap_ppm: ['mq2_asap_ppm', 'mq2'],
   mq3_alkohol_mgl: ['mq3_alkohol_mgl', 'mq3'],
@@ -29,8 +27,6 @@ const SENSOR_ALIASES = {
 
 const ALLOWED_STATUSES = new Set(['AMAN', 'WASPADA', 'BAHAYA']);
 
-// Ambang batas tiap sensor untuk menentukan status AMAN / WASPADA / BAHAYA.
-// Format: [batas WASPADA, batas BAHAYA]
 const STATUS_THRESHOLDS = {
   mq2_asap_ppm: [150, 300],
   mq3_alkohol_mgl: [0.12, 0.25],
@@ -55,13 +51,12 @@ function hasPersistentStorage() {
 app.disable('x-powered-by');
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
-
-// Sajikan file frontend dari folder 'public' secara otomatis di http://localhost:3000
 app.use(express.static(path.join(__dirname, 'public')));
 
-let latestReading = null;
-const readingHistory = [];
-const savedSessions = [];
+// Fallback in-memory hanya dipakai jika berjalan lokal tanpa KV Redis
+let fallbackLatest = null;
+let fallbackHistory = [];
+let fallbackSessions = [];
 const store = createStore();
 
 function isValidReading(record) {
@@ -75,104 +70,75 @@ function isValidReading(record) {
   );
 }
 
-async function mergePersistedReadings() {
+async function getReadingsState() {
   if (!store) {
-    return;
+    return { latest: fallbackLatest, history: fallbackHistory };
   }
 
   try {
-    if (!isValidReading(latestReading)) {
-      const persistedLatest = await store.get(STORE_KEYS.latest);
-      latestReading = isValidReading(persistedLatest) ? persistedLatest : null;
-    }
+    const [rawLatest, rawHistory] = await Promise.all([
+      store.get(STORE_KEYS.latest),
+      store.get(STORE_KEYS.history)
+    ]);
 
-    const persistedHistory = parseStoredArray(await store.get(STORE_KEYS.history));
-    if (!persistedHistory) {
-      return;
-    }
+    const history = Array.isArray(rawHistory)
+      ? rawHistory.filter(isValidReading).slice(-MAX_HISTORY)
+      : [];
 
-    const byTimestamp = new Map();
-    const recordId = record => record.id || `${record.device}:${record.timestamp}`;
+    const latest = isValidReading(rawLatest)
+      ? rawLatest
+      : (history[history.length - 1] || null);
 
-    for (const record of [...readingHistory, ...persistedHistory]) {
-      if (isValidReading(record)) {
-        byTimestamp.set(recordId(record), record);
-      }
-    }
-
-    const merged = Array.from(byTimestamp.values())
-      .sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp))
-      .slice(-MAX_HISTORY);
-
-    readingHistory.length = 0;
-    readingHistory.push(...merged);
-    if (!isValidReading(latestReading)) {
-      latestReading = merged[merged.length - 1] || null;
-    }
+    return { latest, history };
   } catch (error) {
-    console.error('Gagal memuat data dari KV, lanjut memakai data lokal saja:', error.message);
+    console.error('Gagal membaca data dari KV:', error.message);
+    return { latest: fallbackLatest, history: fallbackHistory };
   }
 }
 
-async function mergePersistedSessions() {
-  if (!store) {
-    return;
-  }
+async function setReadingsState(latest, history) {
+  fallbackLatest = latest;
+  fallbackHistory = history;
 
-  try {
-    const persisted = parseStoredSessions(await store.get(STORE_KEYS.sessions));
-    if (!persisted.length) {
-      return;
-    }
-
-    const byId = new Map();
-    for (const session of [...persisted, ...savedSessions]) {
-      byId.set(session.id, session);
-    }
-
-    const merged = Array.from(byId.values())
-      .sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt))
-      .slice(0, MAX_SESSIONS);
-
-    savedSessions.length = 0;
-    savedSessions.push(...merged);
-  } catch (error) {
-    console.error('Gagal memuat sesi dari KV, lanjut memakai data lokal saja:', error.message);
-  }
-}
-
-async function persistReadings() {
-  if (!store) {
-    return;
-  }
+  if (!store) return;
 
   try {
     await Promise.all([
-      store.set(STORE_KEYS.latest, latestReading),
-      store.set(STORE_KEYS.history, readingHistory)
+      store.set(STORE_KEYS.latest, latest),
+      store.set(STORE_KEYS.history, history)
     ]);
   } catch (error) {
     console.error('Gagal menyimpan data ke KV:', error.message);
   }
 }
 
-async function persistSessions() {
+async function getSessionsState() {
   if (!store) {
-    return;
+    return fallbackSessions;
   }
 
   try {
-    await store.set(STORE_KEYS.sessions, savedSessions);
+    const raw = await store.get(STORE_KEYS.sessions);
+    return parseStoredSessions(raw).slice(0, MAX_SESSIONS);
+  } catch (error) {
+    console.error('Gagal membaca sesi dari KV:', error.message);
+    return fallbackSessions;
+  }
+}
+
+async function setSessionsState(sessions) {
+  fallbackSessions = sessions;
+  if (!store) return;
+
+  try {
+    await store.set(STORE_KEYS.sessions, sessions);
   } catch (error) {
     console.error('Gagal menyimpan sesi ke KV:', error.message);
   }
 }
 
 function toNumber(value) {
-  if (value === null || value === undefined || value === '') {
-    return null;
-  }
-
+  if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 }
@@ -181,35 +147,20 @@ function extractSensorValue(rawObj, canonicalField) {
   const aliases = SENSOR_ALIASES[canonicalField] || [canonicalField];
   for (const key of aliases) {
     const val = toNumber(rawObj[key]);
-    if (val !== null) {
-      return val;
-    }
+    if (val !== null) return val;
   }
   return null;
 }
 
-function parseStoredArray(value) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
-  return value.filter(record => isValidReading(record));
-}
-
 function normalizeSensorPayload(rawSensors) {
-  if (!rawSensors || typeof rawSensors !== 'object') {
-    return null;
-  }
+  if (!rawSensors || typeof rawSensors !== 'object') return null;
 
   const sensors = {};
   for (const [field, storedName] of Object.entries(SENSOR_FIELDS)) {
     const value = extractSensorValue(rawSensors, field);
-    if (value === null) {
-      return null;
-    }
+    if (value === null) return null;
     sensors[storedName] = value;
   }
-
   return sensors;
 }
 
@@ -217,31 +168,21 @@ function deriveStatusFromSensors(sensors) {
   let status = 'AMAN';
   for (const [field, [warn, danger]] of Object.entries(STATUS_THRESHOLDS)) {
     const value = sensors[field];
-    if (value === undefined || value === null) {
-      continue;
-    }
-    if (value >= danger) {
-      return 'BAHAYA';
-    }
-    if (value >= warn) {
-      status = 'WASPADA';
-    }
+    if (value === undefined || value === null) continue;
+    if (value >= danger) return 'BAHAYA';
+    if (value >= warn) status = 'WASPADA';
   }
   return status;
 }
 
 function resolveStatus(rawStatus, sensors) {
   const provided = typeof rawStatus === 'string' ? rawStatus.trim().toUpperCase() : '';
-  if (ALLOWED_STATUSES.has(provided)) {
-    return provided;
-  }
+  if (ALLOWED_STATUSES.has(provided)) return provided;
   return deriveStatusFromSensors(sensors);
 }
 
 function normalizeReadingItem(item) {
-  if (!item || typeof item !== 'object') {
-    return null;
-  }
+  if (!item || typeof item !== 'object') return null;
 
   const timestamp = typeof item.timestamp === 'string' && item.timestamp.trim()
     ? item.timestamp.trim()
@@ -252,32 +193,24 @@ function normalizeReadingItem(item) {
     : 'CABIN_NOSE_01';
   const sensors = normalizeSensorPayload(item.sensors || item);
 
-  if (!sensors) {
-    return null;
-  }
+  if (!sensors) return null;
 
   const status = resolveStatus(item.status, sensors);
-
   return { timestamp, device, status, sensors };
 }
 
 function parseStoredSessions(value) {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-
+  if (!Array.isArray(value)) return [];
   return value.filter(session =>
-    session
-    && typeof session.id === 'string'
-    && typeof session.name === 'string'
-    && Array.isArray(session.readings)
+    session &&
+    typeof session.id === 'string' &&
+    typeof session.name === 'string' &&
+    Array.isArray(session.readings)
   );
 }
 
 function createStore() {
-  if (!hasPersistentStorage()) {
-    return null;
-  }
+  if (!hasPersistentStorage()) return null;
 
   const baseUrl = KV_REST_API_URL.replace(/\/$/, '');
 
@@ -302,9 +235,7 @@ function createStore() {
   return {
     async get(key) {
       const data = await request(`/get/${key}`, { cache: 'no-store' });
-      if (!data || data.result === null || data.result === undefined) {
-        return null;
-      }
+      if (!data || data.result === null || data.result === undefined) return null;
       if (typeof data.result === 'string') {
         try {
           const parsed = JSON.parse(data.result);
@@ -325,11 +256,8 @@ function createStore() {
   };
 }
 
-// DTO untuk client dengan perlindungan anti-crash jika data kosong/rusak.
 function toClientReading(record) {
-  if (!isValidReading(record)) {
-    return null;
-  }
+  if (!isValidReading(record)) return null;
 
   return {
     timestamp: record.timestamp,
@@ -364,7 +292,7 @@ function toClientSession(session) {
   };
 }
 
-// 1. POST: Terima data asli dari ESP32-C3/Arduino (mendukung format datar maupun bersarang).
+// 1. POST: Terima data asli dari ESP32-C3/Arduino
 app.post('/api/cabin-nose', async (req, res) => {
   const body = req.body || {};
   const rawDevice = body.device || body.deviceId;
@@ -378,24 +306,18 @@ app.post('/api/cabin-nose', async (req, res) => {
 
   for (const [field, storedName] of Object.entries(SENSOR_FIELDS)) {
     const value = extractSensorValue(sourcePayload, field);
-
     if (value === null) {
       missingFields.push(field);
       continue;
     }
-
     sensors[storedName] = value;
   }
 
   if (missingFields.length > 0) {
-    return res.status(400).json({
-      error: 'Payload JSON tidak lengkap',
-      missingFields
-    });
+    return res.status(400).json({ error: 'Payload JSON tidak lengkap', missingFields });
   }
 
   const status = resolveStatus(body.status, sensors);
-
   const record = {
     id: Date.now(),
     timestamp: new Date().toISOString(),
@@ -404,15 +326,10 @@ app.post('/api/cabin-nose', async (req, res) => {
     sensors
   };
 
-  latestReading = record;
-  readingHistory.push(record);
-  if (readingHistory.length > MAX_HISTORY) {
-    readingHistory.shift();
-  }
+  const { history } = await getReadingsState();
+  const nextHistory = [...history, record].slice(-MAX_HISTORY);
 
-  console.log(`[${record.timestamp}] Data masuk dari ${device} | Status: ${status}`);
-
-  await persistReadings();
+  await setReadingsState(record, nextHistory);
 
   res.status(201).json({
     message: 'Data berhasil diterima',
@@ -420,11 +337,12 @@ app.post('/api/cabin-nose', async (req, res) => {
   });
 });
 
-// 2. GET: Data terbaru untuk frontend, sudah difilter.
+// 2. GET: Data terbaru (selalu baca langsung dari Redis)
 app.get('/api/cabin-nose/latest', async (req, res) => {
-  await mergePersistedReadings();
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const { latest } = await getReadingsState();
 
-  const clientData = toClientReading(latestReading);
+  const clientData = toClientReading(latest);
   if (!clientData) {
     return res.status(404).json({ message: 'Belum ada data dari alat E-Nose' });
   }
@@ -432,22 +350,25 @@ app.get('/api/cabin-nose/latest', async (req, res) => {
   res.json(clientData);
 });
 
-// 3. GET: Riwayat data untuk grafik trafik, sudah difilter per record.
+// 3. GET: Riwayat grafik (selalu baca langsung dari Redis)
 app.get('/api/cabin-nose/history', async (req, res) => {
-  await mergePersistedReadings();
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const { history } = await getReadingsState();
 
-  res.json(readingHistory.map(toClientReading).filter(Boolean));
+  res.json(history.map(toClientReading).filter(Boolean));
 });
 
 // 4. Sesi Perekaman & Import History
 app.get('/api/cabin-nose/sessions', async (req, res) => {
-  await mergePersistedSessions();
-  res.json(savedSessions.map(toClientSession));
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const sessions = await getSessionsState();
+  res.json(sessions.map(toClientSession));
 });
 
 app.get('/api/cabin-nose/sessions/:id', async (req, res) => {
-  await mergePersistedSessions();
-  const session = savedSessions.find(item => item.id === req.params.id);
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+  const sessions = await getSessionsState();
+  const session = sessions.find(item => item.id === req.params.id);
   if (!session) {
     return res.status(404).json({ error: 'Sesi tidak ditemukan' });
   }
@@ -455,7 +376,7 @@ app.get('/api/cabin-nose/sessions/:id', async (req, res) => {
 });
 
 app.post('/api/cabin-nose/sessions', async (req, res) => {
-  await mergePersistedSessions();
+  const sessions = await getSessionsState();
   const body = req.body || {};
   const rawReadings = Array.isArray(body.readings) ? body.readings : [];
   const readings = rawReadings.map(normalizeReadingItem).filter(Boolean);
@@ -493,17 +414,12 @@ app.post('/api/cabin-nose/sessions', async (req, res) => {
     readings
   };
 
-  const existingIndex = savedSessions.findIndex(item => item.id === session.id);
-  if (existingIndex >= 0) {
-    savedSessions[existingIndex] = session;
-  } else {
-    savedSessions.unshift(session);
-    if (savedSessions.length > MAX_SESSIONS) {
-      savedSessions.length = MAX_SESSIONS;
-    }
-  }
+  const nextSessions = [
+    session,
+    ...sessions.filter(item => item.id !== session.id)
+  ].slice(0, MAX_SESSIONS);
 
-  await persistSessions();
+  await setSessionsState(nextSessions);
 
   res.status(201).json({
     message: 'Sesi berhasil disimpan',
@@ -512,28 +428,24 @@ app.post('/api/cabin-nose/sessions', async (req, res) => {
 });
 
 app.delete('/api/cabin-nose/sessions/:id', async (req, res) => {
-  await mergePersistedSessions();
-  const index = savedSessions.findIndex(item => item.id === req.params.id);
-  if (index === -1) {
+  const sessions = await getSessionsState();
+  const nextSessions = sessions.filter(item => item.id !== req.params.id);
+  if (nextSessions.length === sessions.length) {
     return res.status(404).json({ error: 'Sesi tidak ditemukan' });
   }
 
-  savedSessions.splice(index, 1);
-  await persistSessions();
+  await setSessionsState(nextSessions);
   res.json({ message: 'Sesi berhasil dihapus' });
 });
 
-// 5. DELETE: Reset data
+// 5. DELETE: Reset data (hapus bersih di Redis tanpa sisa cache RAM)
 app.delete('/api/cabin-nose/reset', async (req, res) => {
-  latestReading = null;
-  readingHistory.length = 0;
-  await persistReadings();
+  await setReadingsState(null, []);
   res.json({ message: 'Seluruh data berhasil dihapus/direset' });
 });
 
 module.exports = app;
 
-// Jangan jalankan listener saat dipakai sebagai Vercel serverless function.
 if (require.main === module) {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`CABIN-NOSE Fullstack berjalan di http://localhost:${PORT}`);
