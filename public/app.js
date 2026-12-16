@@ -2,7 +2,7 @@
 const SENSORS_META = [
   { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350,  warn: 150,  danger: 300,  dec: 1, color: '#f97316' },
   { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 1.20, warn: 0.60, danger: 0.85, dec: 3, color: '#8b5cf6' },
-  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500,  warn: 200,  danger: 400,  dec: 1, color: '#06b6d4' },
+  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500,  warn: 200,  danger: 400,  dec: 3, color: '#06b6d4' },
   { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,   warn: 15,   danger: 35,   dec: 1, color: '#ef4444' },
   { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350,  warn: 200,  danger: 300,  dec: 1, color: '#eab308' },
   { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350,  warn: 200,  danger: 300,  dec: 1, color: '#10b981' }
@@ -71,12 +71,12 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
     data: {
       labels: [],
       datasets: [
-        { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-        { label: 'MQ-7 (CO)',          data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-        { label: 'MQ-135 (VOC)',       data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-        { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4] },
-        { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 },
-        { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 }
+        { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-7 (CO)',          data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-135 (VOC, sumbu kanan)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y1' },
+        { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
+        { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' },
+        { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' }
       ]
     },
     options: {
@@ -101,14 +101,7 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
           titleFont: { weight: 'bold', size: 12 },
           bodyFont: { family: 'JetBrains Mono', size: 11 },
           callbacks: {
-            label: function (ctx) {
-              const label = ctx.dataset.label || '';
-              const val = Number(ctx.parsed.y || 0);
-              if (label.includes('MQ-3')) {
-                return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
-              }
-              return ` ${label}: ${val.toFixed(1)} PPM`;
-            }
+            label: formatChartTooltip
           }
         }
       },
@@ -122,7 +115,16 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
           grace: '12%',
           border: { display: false },
           grid: { color: '#f1f5f9' },
-          ticks: { color: '#94a3b8', font: { size: 11 } }
+          ticks: { color: '#94a3b8', font: { size: 11 } },
+          title: { display: true, text: 'PPM (5 sensor)', color: '#94a3b8', font: { size: 10 } }
+        },
+        y1: {
+          beginAtZero: true,
+          position: 'right',
+          border: { display: false },
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#10b981', font: { size: 11 } },
+          title: { display: true, text: 'MQ-135 PPM', color: '#10b981', font: { size: 10 } }
         }
       }
     }
@@ -133,6 +135,18 @@ let sessionDetailChart = null;
 
 function getApiBase() {
   return window.location.origin;
+}
+
+function formatChartTooltip(ctx) {
+  const label = ctx.dataset.label || '';
+  const val = Number(ctx.parsed.y || 0);
+  if (label.includes('MQ-135')) {
+    return ` MQ-135 (VOC): ${val.toFixed(3)} PPM`;
+  }
+  if (label.includes('MQ-3')) {
+    return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
+  }
+  return ` ${label}: ${val.toFixed(1)} PPM`;
 }
 
 function escapeHtml(value) {
@@ -340,7 +354,7 @@ function handleSerialLine(rawLine) {
     sensors: {
       mq2_asap_ppm: Number(mq2_ppm.toFixed(2)),
       mq3_alkohol_mgl: Number(mq3_mgl.toFixed(3)),
-      mq135_voc_ppm: Number(mq135_ppm.toFixed(2)),
+      mq135_voc_ppm: Number(mq135_ppm.toFixed(3)),
       mq7_co_ppm: Number(mq7_ppm.toFixed(2)),
       mq9_hidrokarbon_ppm: Number(mq9_ppm.toFixed(2)),
       mq4_metana_ppm: Number(mq4_ppm.toFixed(2))
@@ -992,7 +1006,9 @@ function updateDashboardUI(latest, history) {
     : syncTime.toLocaleTimeString('id-ID');
 
   document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
-  document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(1);
+  document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(3);
+  const vocLiveValue = document.getElementById('vocLiveValue');
+  if (vocLiveValue) vocLiveValue.textContent = `VOC: ${s.mq135_voc_ppm.toFixed(3)} PPM`;
 
   const statusEl = document.getElementById('kpiStatusValue');
   const pillEl = document.getElementById('kpiStatusPill');
@@ -1079,7 +1095,7 @@ function updateLogsAndActivities(history) {
     const timeStr = formatTimeOnly(item.timestamp);
     const summaryCo = Number(item.sensors.mq7_co_ppm || 0);
     const summaryVoc = Number(item.sensors.mq135_voc_ppm || 0);
-    const summary = `CO: ${summaryCo.toFixed(1)} ppm • VOC: ${summaryVoc.toFixed(0)} ppm`;
+    const summary = `CO: ${summaryCo.toFixed(1)} ppm • VOC: ${summaryVoc.toFixed(3)} ppm`;
 
     return `
       <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
@@ -1113,7 +1129,7 @@ function updateLogsAndActivities(history) {
         <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
         <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
         <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
         <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
         <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
         <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
@@ -1237,7 +1253,7 @@ function viewSessionDetail(sessionId) {
       <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
@@ -1294,12 +1310,12 @@ function renderSessionDetailChart(session) {
     data: {
       labels,
       datasets: [
-        { label: 'MQ-2 (Asap/LPG)',    data: valuesOf('mq2_asap_ppm'),        borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
-        { label: 'MQ-7 (CO)',          data: valuesOf('mq7_co_ppm'),           borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
-        { label: 'MQ-135 (VOC)',       data: valuesOf('mq135_voc_ppm'),        borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
-        { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4] },
-        { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 },
-        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 }
+        { label: 'MQ-2 (Asap/LPG)',    data: valuesOf('mq2_asap_ppm'),        borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-7 (CO)',          data: valuesOf('mq7_co_ppm'),           borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-135 (VOC, sumbu kanan)', data: valuesOf('mq135_voc_ppm'), borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y1' },
+        { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
+        { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' },
+        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' }
       ]
     },
     options: {
@@ -1324,14 +1340,7 @@ function renderSessionDetailChart(session) {
           titleFont: { weight: 'bold', size: 12 },
           bodyFont: { family: 'JetBrains Mono', size: 11 },
           callbacks: {
-            label: function (ctx) {
-              const label = ctx.dataset.label || '';
-              const val = Number(ctx.parsed.y || 0);
-              if (label.includes('MQ-3')) {
-                return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
-              }
-              return ` ${label}: ${val.toFixed(1)} PPM`;
-            }
+            label: formatChartTooltip
           }
         }
       },
@@ -1345,7 +1354,16 @@ function renderSessionDetailChart(session) {
           grace: '12%',
           border: { display: false },
           grid: { color: '#f1f5f9' },
-          ticks: { color: '#94a3b8', font: { size: 11 } }
+          ticks: { color: '#94a3b8', font: { size: 11 } },
+          title: { display: true, text: 'PPM (5 sensor)', color: '#94a3b8', font: { size: 10 } }
+        },
+        y1: {
+          beginAtZero: true,
+          position: 'right',
+          border: { display: false },
+          grid: { drawOnChartArea: false },
+          ticks: { color: '#10b981', font: { size: 11 } },
+          title: { display: true, text: 'MQ-135 PPM', color: '#10b981', font: { size: 10 } }
         }
       }
     }

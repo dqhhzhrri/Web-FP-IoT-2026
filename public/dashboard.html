@@ -303,7 +303,7 @@
             </div>
             <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
               <span>CO: <strong id="subCO" class="text-slate-800">0.0</strong> ppm</span>
-              <span>VOC: <strong id="subVOC" class="text-slate-800">0.0</strong> ppm</span>
+              <span>VOC: <strong id="subVOC" class="text-slate-800">0.000</strong> ppm</span>
             </div>
           </div>
 
@@ -415,7 +415,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h3 class="text-base font-bold text-slate-900">Gas Concentration Trends</h3>
-                <p class="text-xs text-slate-500">Grafik pergerakan real-time 6 sensor MQ (nilai MQ-3 dikalikan 100 untuk skala grafik)</p>
+                <p class="text-xs text-slate-500">Grafik pergerakan real-time 6 sensor MQ. MQ-3 dikali 100; MQ-135 memakai sumbu kanan sendiri agar nilai kecil tetap terlihat. <span id="vocLiveValue" class="font-semibold text-emerald-600 mono">VOC: --</span></p>
               </div>
               <span id="gasTrendSampleCount" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">0 sampel terakhir</span>
             </div>
