@@ -40,6 +40,7 @@ const usbSerial = {
   writer: null,
   keepReading: false,
   lastServerSyncMs: 0,
+  lastReadingMs: 0,
   sensorNanWarning: false,
   espSesi: 0,
   pompaOn: false,
@@ -60,67 +61,73 @@ const activeSession = {
 };
 
 // Setup Chart.js dengan gaya smooth spline & tooltip terang
-const ctx = document.getElementById('gasTrendChart').getContext('2d');
-const gasChart = new Chart(ctx, {
-  type: 'line',
-  data: {
-    labels: [],
-    datasets: [
-      { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-      { label: 'MQ-7 (CO)',          data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-      { label: 'MQ-135 (VOC)',       data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
-      { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4] },
-      { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 },
-      { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 }
-    ]
-  },
-  options: {
-    animation: false,
-    responsive: true,
-    maintainAspectRatio: false,
-    interaction: { mode: 'index', intersect: false },
-    plugins: {
-      legend: {
-        position: 'bottom',
-        labels: { usePointStyle: true, boxWidth: 7, padding: 16, font: { size: 11, family: 'Plus Jakarta Sans' }, color: '#475569' }
-      },
-      tooltip: {
-        backgroundColor: '#ffffff',
-        titleColor: '#0f172a',
-        bodyColor: '#334155',
-        borderColor: '#e2e8f0',
-        borderWidth: 1,
-        padding: 12,
-        boxPadding: 5,
-        usePointStyle: true,
-        titleFont: { weight: 'bold', size: 12 },
-        bodyFont: { family: 'JetBrains Mono', size: 11 },
-        callbacks: {
-          label: function (ctx) {
-            const label = ctx.dataset.label || '';
-            const val = Number(ctx.parsed.y || 0);
-            if (label.includes('MQ-3')) {
-              return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
+// Dibuat guarded agar dashboard tetap berjalan walau CDN Chart.js gagal dimuat.
+const gasChartCanvas = document.getElementById('gasTrendChart');
+let gasChart = null;
+
+if (gasChartCanvas && typeof Chart !== 'undefined') {
+  gasChart = new Chart(gasChartCanvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
+        { label: 'MQ-7 (CO)',          data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
+        { label: 'MQ-135 (VOC)',       data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
+        { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4] },
+        { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 },
+        { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 }
+      ]
+    },
+    options: {
+      animation: false,
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { usePointStyle: true, boxWidth: 7, padding: 16, font: { size: 11, family: 'Plus Jakarta Sans' }, color: '#475569' }
+        },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          titleColor: '#0f172a',
+          bodyColor: '#334155',
+          borderColor: '#e2e8f0',
+          borderWidth: 1,
+          padding: 12,
+          boxPadding: 5,
+          usePointStyle: true,
+          titleFont: { weight: 'bold', size: 12 },
+          bodyFont: { family: 'JetBrains Mono', size: 11 },
+          callbacks: {
+            label: function (ctx) {
+              const label = ctx.dataset.label || '';
+              const val = Number(ctx.parsed.y || 0);
+              if (label.includes('MQ-3')) {
+                return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
+              }
+              return ` ${label}: ${val.toFixed(1)} PPM`;
             }
-            return ` ${label}: ${val.toFixed(1)} PPM`;
           }
         }
-      }
-    },
-    scales: {
-      x: {
-        grid: { display: false },
-        ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
       },
-      y: {
-        beginAtZero: true,
-        border: { display: false },
-        grid: { color: '#f1f5f9' },
-        ticks: { color: '#94a3b8', font: { size: 11 } }
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
+        },
+        y: {
+          beginAtZero: false,
+          grace: '12%',
+          border: { display: false },
+          grid: { color: '#f1f5f9' },
+          ticks: { color: '#94a3b8', font: { size: 11 } }
+        }
       }
     }
-  }
-});
+  });
+}
 
 let sessionDetailChart = null;
 
@@ -233,7 +240,7 @@ function applyIncomingReading(readingObj) {
   const now = Date.now();
   if (now - usbSerial.lastServerSyncMs >= 2000) {
     usbSerial.lastServerSyncMs = now;
-    fetch(`${getApiBase()}/api/cabin-nose`, {
+    fetchWithTimeout(`${getApiBase()}/api/cabin-nose`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -276,20 +283,42 @@ function handleSerialLine(rawLine) {
   // 4:mq2(V), 5:mq9(V), 6:mq135(V), 7:mq4(V), 8:mq7(V), 9:mq3(V),
   // 10:rs_mq2, 11:rs_mq9, 12:rs_mq135, 13:rs_mq4, 14:rs_mq7, 15:rs_mq3
   const cols = line.split(',');
-  if (cols.length !== 16) return;
+  if (cols.length < 16) return;
+  cols.length = 16;
+
+  // Kolom live (4..9) nilainya harus berupa angka; baris header/nyasar dilewati.
+  cols.forEach((c, i) => { cols[i] = c.trim(); });
 
   usbSerial.espSesi = Number(cols[1]) || 0;
   usbSerial.pompaOn = Number(cols[3]) === 1;
 
   const rsVals = cols.slice(10, 16).map(Number);
 
+  // Fallback: sebagian firmware hanya mengirim tegangan (kolom 4..9) dan kolom
+  // Rs kosong/NaN. Hitung Rs = RL * (Vcc - Vout) / Vout dengan Vcc 5V.
+  if (rsVals.every(v => !Number.isFinite(v) || v <= 0)) {
+    const RL_KOHM = [10, 200, 20, 10, 10, 10]; // mq2, mq9, mq135, mq4, mq7, mq3
+    const volts = cols.slice(4, 10).map(Number);
+    for (let i = 0; i < 6; i += 1) {
+      const vout = volts[i];
+      if (Number.isFinite(vout) && vout > 0 && vout < 5) {
+        rsVals[i] = RL_KOHM[i] * (5 - vout) / vout;
+      }
+    }
+  }
+
   // Jika seluruh 6 sensor NaN, berarti ADS1115 belum mendapat daya 5V
-  if (rsVals.every(v => Number.isNaN(v))) {
+  if (rsVals.every(v => !Number.isFinite(v) || v <= 0)) {
     if (!usbSerial.sensorNanWarning) {
       usbSerial.sensorNanWarning = true;
       setLiveConnectionBadge('usb-nan');
     }
     return;
+  }
+
+  // Satu kanal NaN jangan sampai merusak konversi seluruh baris.
+  for (let i = 0; i < rsVals.length; i += 1) {
+    if (!Number.isFinite(rsVals[i]) || rsVals[i] <= 0) rsVals[i] = 0;
   }
 
   usbSerial.sensorNanWarning = false;
@@ -317,6 +346,7 @@ function handleSerialLine(rawLine) {
       mq4_metana_ppm: Number(mq4_ppm.toFixed(2))
     }
   });
+  usbSerial.lastReadingMs = Date.now();
 }
 
 async function readSerialLoop() {
@@ -456,10 +486,6 @@ const STATUS_META = {
 };
 
 function resolveReadingStatus(reading) {
-  const provided = typeof reading?.status === 'string' ? reading.status.trim().toUpperCase() : '';
-  if (STATUS_META[provided]) {
-    return provided;
-  }
   const sensors = reading?.sensors || {};
   let status = 'AMAN';
   for (const meta of SENSORS_META) {
@@ -471,6 +497,9 @@ function resolveReadingStatus(reading) {
       status = 'WASPADA';
     }
   }
+  // Status selalu dihitung ulang dari nilai sensor, bukan dari label bawaan
+  // perangkat/bridge. Ini mencegah label BAHAYA/WASPADA "menempel" padahal gas
+  // sudah turun, dan membuat ambang WASPADA/Bahaya di kartu sensor ikut konsisten.
   return status;
 }
 
@@ -550,16 +579,42 @@ function mergeSessionsLists(serverList, localList) {
 }
 
 function refreshChartFromHistory(historyList) {
-  gasChart.data.labels = historyList.map(d =>
+  if (!gasChart) {
+    const badge = document.getElementById('gasTrendSampleCount');
+    if (badge) badge.textContent = 'Chart.js gagal dimuat';
+    return;
+  }
+
+  // Buang record rusak agar satu data cacat tidak menghentikan seluruh update grafik.
+  const valid = (Array.isArray(historyList) ? historyList : []).filter(
+    d => d && d.sensors && Number.isFinite(new Date(d.timestamp).getTime())
+  );
+  const num = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  };
+
+  // Nilai saturasi diredam (max 5000) agar satu angka ekstrem tidak membuat
+  // enam garis tampak rata di dasar sumbu Y.
+  const clampValue = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, 5000);
+  };
+
+  gasChart.data.labels = valid.map(d =>
     new Date(d.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   );
-  gasChart.data.datasets[0].data = historyList.map(d => d.sensors.mq2_asap_ppm);
-  gasChart.data.datasets[1].data = historyList.map(d => d.sensors.mq7_co_ppm);
-  gasChart.data.datasets[2].data = historyList.map(d => d.sensors.mq135_voc_ppm);
-  gasChart.data.datasets[3].data = historyList.map(d => d.sensors.mq3_alkohol_mgl * 100);
-  gasChart.data.datasets[4].data = historyList.map(d => d.sensors.mq9_hidrokarbon_ppm);
-  gasChart.data.datasets[5].data = historyList.map(d => d.sensors.mq4_metana_ppm);
+  gasChart.data.datasets[0].data = valid.map(d => clampValue(num(d.sensors.mq2_asap_ppm)));
+  gasChart.data.datasets[1].data = valid.map(d => clampValue(num(d.sensors.mq7_co_ppm)));
+  gasChart.data.datasets[2].data = valid.map(d => clampValue(num(d.sensors.mq135_voc_ppm)));
+  gasChart.data.datasets[3].data = valid.map(d => clampValue(num(d.sensors.mq3_alkohol_mgl) * 100));
+  gasChart.data.datasets[4].data = valid.map(d => clampValue(num(d.sensors.mq9_hidrokarbon_ppm)));
+  gasChart.data.datasets[5].data = valid.map(d => clampValue(num(d.sensors.mq4_metana_ppm)));
   gasChart.update('none');
+
+  const sampleBadge = document.getElementById('gasTrendSampleCount');
+  if (sampleBadge) sampleBadge.textContent = `${valid.length} sampel terakhir`;
 }
 
 function renderSensorCards(sensorsData = {}) {
@@ -616,7 +671,7 @@ function filterSensors() {
 
 // Transisi fase otomatis sesuai perintah firmware Cabin-Nose v4 ('on' + 'b' -> 'p' -> 'r' -> 'i' + 'off')
 function advanceProtocolPhaseIfNeeded(elapsedSec) {
-  if (!usbSerial.connected || activeSession.state !== 'recording') return;
+  if (activeSession.state !== 'recording') return;
 
   const tBase = PROTOCOL_DURATIONS.baseline;
   const tPaparan = tBase + PROTOCOL_DURATIONS.paparan;
@@ -633,19 +688,21 @@ function advanceProtocolPhaseIfNeeded(elapsedSec) {
     usbSerial.phaseRemainingSec = tPaparan - elapsedSec;
     if (usbSerial.phase !== 'paparan') {
       usbSerial.phase = 'paparan';
-      sendSerialCommand('p');
+      if (usbSerial.connected) sendSerialCommand('p');
     }
   } else if (elapsedSec < tTotal) {
     usbSerial.phaseRemainingSec = tTotal - elapsedSec;
     if (usbSerial.phase !== 'recovery') {
       usbSerial.phase = 'recovery';
-      sendSerialCommand('r');
+      if (usbSerial.connected) sendSerialCommand('r');
     }
   } else if (usbSerial.phase !== 'selesai') {
     usbSerial.phase = 'selesai';
     usbSerial.phaseRemainingSec = 0;
-    sendSerialCommand('i');
-    sendSerialCommand('off');
+    if (usbSerial.connected) {
+      sendSerialCommand('i');
+      sendSerialCommand('off');
+    }
   }
 }
 
@@ -767,7 +824,7 @@ function captureReadingsIntoSession(historyList) {
       activeSession.readings.push({
         timestamp: item.timestamp,
         device: item.device || 'CABIN_NOSE_V4',
-        status: item.status,
+        status: resolveReadingStatus(item),
         fase: item.fase || usbSerial.phase,
         sensors: { ...item.sensors }
       });
@@ -797,7 +854,7 @@ function startSession() {
       activeSession.readings.push({
         timestamp: latestReadingCache.timestamp,
         device: latestReadingCache.device || 'CABIN_NOSE_V4',
-        status: latestReadingCache.status,
+        status: resolveReadingStatus(latestReadingCache),
         fase: 'baseline',
         sensors: { ...latestReadingCache.sensors }
       });
@@ -912,9 +969,27 @@ async function stopSession() {
 }
 
 function updateDashboardUI(latest, history) {
-  const s = latest.sensors;
-  latestReadingCache = latest;
-  document.getElementById('lastSyncClock').textContent = new Date(latest.timestamp).toLocaleTimeString('id-ID');
+  if (!latest || !latest.sensors) return;
+
+  // Semua nilai dinormalisasi ke angka agar satu field kosong tidak melempar
+  // TypeError yang menghentikan seluruh render (termasuk grafik).
+  const num = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const s = {
+    mq2_asap_ppm: num(latest.sensors.mq2_asap_ppm),
+    mq3_alkohol_mgl: num(latest.sensors.mq3_alkohol_mgl),
+    mq135_voc_ppm: num(latest.sensors.mq135_voc_ppm),
+    mq7_co_ppm: num(latest.sensors.mq7_co_ppm),
+    mq9_hidrokarbon_ppm: num(latest.sensors.mq9_hidrokarbon_ppm),
+    mq4_metana_ppm: num(latest.sensors.mq4_metana_ppm)
+  };
+  latestReadingCache = { ...latest, sensors: s };
+  const syncTime = new Date(latest.timestamp);
+  document.getElementById('lastSyncClock').textContent = Number.isNaN(syncTime.getTime())
+    ? '--:--:--'
+    : syncTime.toLocaleTimeString('id-ID');
 
   document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
   document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(1);
@@ -923,7 +998,7 @@ function updateDashboardUI(latest, history) {
   const pillEl = document.getElementById('kpiStatusPill');
   const arrowEl = document.getElementById('kpiStatusArrow');
   const alertDot = document.getElementById('alertIndicator');
-  const statusKey = resolveReadingStatus(latest);
+  const statusKey = resolveReadingStatus({ sensors: s, status: latest.status });
   const statusMeta = STATUS_META[statusKey];
 
   if (statusEl) {
@@ -961,12 +1036,13 @@ function updateDashboardUI(latest, history) {
   document.getElementById('subAlc').textContent = s.mq3_alkohol_mgl.toFixed(3);
   document.getElementById('subCH4').textContent = s.mq4_metana_ppm.toFixed(1);
 
-  document.getElementById('kpiPacketCount').textContent = history.length;
+  const safeHistory = Array.isArray(history) ? history : [];
+  document.getElementById('kpiPacketCount').textContent = safeHistory.length;
   document.getElementById('subLPG').textContent = s.mq2_asap_ppm.toFixed(1);
   document.getElementById('subHC').textContent = s.mq9_hidrokarbon_ppm.toFixed(1);
 
   const subSessionSamples = document.getElementById('subSessionSamples');
-  if (subSessionSamples) subSessionSamples.textContent = String(history.length);
+  if (subSessionSamples) subSessionSamples.textContent = String(safeHistory.length);
   const subSessionSource = document.getElementById('subSessionSource');
   if (subSessionSource) subSessionSource.textContent = statusMeta.label;
 
@@ -974,7 +1050,7 @@ function updateDashboardUI(latest, history) {
 }
 
 function updateLogsAndActivities(history) {
-  const reversed = [...history].reverse();
+  const reversed = (Array.isArray(history) ? history : []).slice().reverse();
 
   if (reversed.length === 0) {
     document.getElementById('recentActivityList').innerHTML = `
@@ -989,6 +1065,7 @@ function updateLogsAndActivities(history) {
   }
 
   const actHtml = reversed.slice(0, 6).map(item => {
+    if (!item || !item.sensors) return '';
     const statusKey = resolveReadingStatus(item);
     let dotColor = 'bg-emerald-500';
     let title = `Pembacaan Normal (${escapeHtml(item.device)})`;
@@ -1000,7 +1077,9 @@ function updateLogsAndActivities(history) {
       title = 'Waspada: Udara Kabin Menurun';
     }
     const timeStr = formatTimeOnly(item.timestamp);
-    const summary = `CO: ${item.sensors.mq7_co_ppm.toFixed(1)} ppm • VOC: ${item.sensors.mq135_voc_ppm.toFixed(0)} ppm`;
+    const summaryCo = Number(item.sensors.mq7_co_ppm || 0);
+    const summaryVoc = Number(item.sensors.mq135_voc_ppm || 0);
+    const summary = `CO: ${summaryCo.toFixed(1)} ppm • VOC: ${summaryVoc.toFixed(0)} ppm`;
 
     return `
       <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
@@ -1019,6 +1098,7 @@ function updateLogsAndActivities(history) {
   document.getElementById('recentActivityList').innerHTML = actHtml;
 
   const tableHtml = reversed.map(item => {
+    if (!item || !item.sensors) return '';
     const statusKey = resolveReadingStatus(item);
     const badge = statusKey === 'BAHAYA'
       ? 'bg-rose-50 text-rose-700'
@@ -1031,12 +1111,12 @@ function updateLogsAndActivities(history) {
         <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
         <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
         <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
-        <td class="py-2.5 px-4">${item.sensors.mq2_asap_ppm.toFixed(1)}</td>
-        <td class="py-2.5 px-4">${item.sensors.mq3_alkohol_mgl.toFixed(3)}</td>
-        <td class="py-2.5 px-4">${item.sensors.mq135_voc_ppm.toFixed(1)}</td>
-        <td class="py-2.5 px-4">${item.sensors.mq7_co_ppm.toFixed(1)}</td>
-        <td class="py-2.5 px-4">${item.sensors.mq9_hidrokarbon_ppm.toFixed(1)}</td>
-        <td class="py-2.5 px-4">${item.sensors.mq4_metana_ppm.toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
+        <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
       </tr>
     `;
   }).join('');
@@ -1139,7 +1219,10 @@ function viewSessionDetail(sessionId) {
   }).join('');
 
   const detailBody = document.getElementById('sessionDetailTableBody');
-  detailBody.innerHTML = session.readings.map((item, idx) => {
+  const detailReadings = (Array.isArray(session.readings) ? session.readings : []).filter(
+    item => item && item.sensors
+  );
+  detailBody.innerHTML = detailReadings.map((item, idx) => {
     const statusKey = resolveReadingStatus(item);
     const badge = statusKey === 'BAHAYA'
       ? 'bg-rose-50 text-rose-700'
@@ -1152,12 +1235,12 @@ function viewSessionDetail(sessionId) {
       <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
       <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
       <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl).toFixed(3)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
+      <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
     </tr>
     `;
   }).join('');
@@ -1169,19 +1252,37 @@ function viewSessionDetail(sessionId) {
 
 function renderSessionDetailChart(session) {
   const canvas = document.getElementById('sessionDetailChart');
-  if (!canvas || typeof Chart === 'undefined') return;
+  if (!canvas) return;
 
   const info = document.getElementById('sessionDetailChartInfo');
-  const readingCount = session.readings.length;
+  const chartReadings = (Array.isArray(session.readings) ? session.readings : []).filter(
+    item => item && item.sensors
+  );
+  const readingCount = chartReadings.length;
   if (info) {
     info.textContent = `${readingCount} sampel • ${formatDuration(session.durationSec)}`;
   }
 
-  const labels = session.readings.map((item, idx) => {
+  if (typeof Chart === 'undefined') {
+    if (info) info.textContent = 'Chart.js gagal dimuat — cek koneksi internet';
+    return;
+  }
+
+  // Saturasi angka ekstrem: bila Rs mendekati R0, rumus datasheet menghasilkan
+  // nilai ribuan/jutaan yang membuat skala chart "flat" di bawah. Nilai raksasa
+  // diredam agar sumbu Y tetap fokus ke rentang operasional.
+  const CLAMP_MAX = 5000;
+  const clampValue = (value) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || n < 0) return 0;
+    return Math.min(n, CLAMP_MAX);
+  };
+
+  const labels = chartReadings.map((item, idx) => {
     const time = formatTimeOnly(item.timestamp);
     return readingCount > 40 ? time : `${time} (#${idx + 1})`;
   });
-  const valuesOf = key => session.readings.map(item => Number(item.sensors?.[key] || 0));
+  const valuesOf = key => chartReadings.map(item => clampValue(item.sensors?.[key]));
 
   if (sessionDetailChart) {
     sessionDetailChart.destroy();
@@ -1240,7 +1341,8 @@ function renderSessionDetailChart(session) {
           ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
         },
         y: {
-          beginAtZero: true,
+          beginAtZero: false,
+          grace: '12%',
           border: { display: false },
           grid: { color: '#f1f5f9' },
           ticks: { color: '#94a3b8', font: { size: 11 } }
@@ -1507,18 +1609,33 @@ async function handleHistoryUpload(event) {
   }
 }
 
+const DASHBOARD_POLL_MS = 2000;
+const FETCH_TIMEOUT_MS = 8000;
+
+function fetchWithTimeout(url, options = {}) {
+  // AbortController mencegah request menggantung yang membuat polling "menempel".
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+  return fetch(url, { ...options, signal: controller.signal }).finally(() => clearTimeout(timer));
+}
+
 async function fetchDashboardData() {
-  if (usbSerial.connected) return;
+  // Saat USB aktif, data live datang langsung dari serial. Tetapi bila tidak ada
+  // paket masuk > 6 detik (kabel lepas / ADS macet), tetap fallback ke server
+  // agar grafik tidak terlihat "beku".
+  const usbFresh = usbSerial.connected && Date.now() - usbSerial.lastReadingMs < 6000;
+  if (usbFresh) return;
 
   const base = getApiBase();
   try {
     const [resLatest, resHistory] = await Promise.all([
-      fetch(`${base}/api/cabin-nose/latest`),
-      fetch(`${base}/api/cabin-nose/history`)
+      fetchWithTimeout(`${base}/api/cabin-nose/latest`),
+      fetchWithTimeout(`${base}/api/cabin-nose/history`)
     ]);
 
     if (resHistory.ok) {
-      cachedHistory = await resHistory.json();
+      const historyJson = await resHistory.json();
+      cachedHistory = Array.isArray(historyJson) ? historyJson : [];
       refreshChartFromHistory(cachedHistory);
       updateLogsAndActivities(cachedHistory);
       captureReadingsIntoSession(cachedHistory);
@@ -1526,8 +1643,10 @@ async function fetchDashboardData() {
 
     if (resLatest.ok) {
       const latest = await resLatest.json();
-      updateDashboardUI(latest, cachedHistory);
-      setLiveConnectionBadge('server-ok');
+      if (latest && latest.sensors) {
+        updateDashboardUI(latest, cachedHistory);
+        setLiveConnectionBadge('server-ok');
+      }
     } else if (resLatest.status === 404) {
       setLiveConnectionBadge('ready');
     }
@@ -1644,4 +1763,16 @@ renderSensorCards({});
 updateSessionUI();
 fetchSessions();
 fetchDashboardData();
-setInterval(fetchDashboardData, 2000);
+
+// setTimeout berantai: interval berikutnya baru dijadwalkan setelah request selesai,
+// sehingga saat jaringan lambat tidak terjadi penumpukan request yang saling menimpa.
+(function startDashboardPolling() {
+  const tick = async () => {
+    try {
+      await fetchDashboardData();
+    } finally {
+      setTimeout(tick, DASHBOARD_POLL_MS);
+    }
+  };
+  setTimeout(tick, DASHBOARD_POLL_MS);
+})();
