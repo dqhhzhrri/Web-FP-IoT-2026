@@ -8,7 +8,17 @@ const SENSORS_META = [
   { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350,  warn: 200,  danger: 300,  dec: 1, color: '#10b981' }
 ];
 
-// Nilai kalibrasi R0 (kOhm) untuk konversi Rs (kolom 10..15) ke PPM / mg/L
+// Rasio standar udara bersih (Rs / R0) berdasarkan datasheet masing-masing sensor MQ
+const CLEAN_AIR_RS_R0_RATIO = {
+  mq2: 9.8,
+  mq9: 9.6,
+  mq135: 3.6,
+  mq4: 4.4,
+  mq7: 27.5,
+  mq3: 60.0
+};
+
+// Nilai kalibrasi R0 (kOhm) — otomatis diperbarui dari udara bersih saat USB aktif / Start sesi
 const R0_CALIBRATION = {
   mq2: 10.0,
   mq9: 9.0,
@@ -17,6 +27,21 @@ const R0_CALIBRATION = {
   mq7: 8.0,
   mq3: 15.0
 };
+
+function calibrateR0FromCleanAir(rsVals) {
+  if (!Array.isArray(rsVals) || rsVals.length < 6) return false;
+  const keys = ['mq2', 'mq9', 'mq135', 'mq4', 'mq7', 'mq3'];
+  let updated = false;
+
+  keys.forEach((key, idx) => {
+    const rs = Number(rsVals[idx]);
+    if (Number.isFinite(rs) && rs > 0) {
+      R0_CALIBRATION[key] = rs / CLEAN_AIR_RS_R0_RATIO[key];
+      updated = true;
+    }
+  });
+  return updated;
+}
 
 // Durasi protokol pengujian per sesi (detik)
 const PROTOCOL_DURATIONS = {
@@ -44,7 +69,9 @@ const usbSerial = {
   espSesi: 0,
   pompaOn: false,
   phase: 'idle',
-  phaseRemainingSec: 0
+  phaseRemainingSec: 0,
+  latestRs: null,
+  autoCalibrated: false
 };
 
 // State Sesi Perekaman (idle | recording | paused)
@@ -201,7 +228,8 @@ async function sendSerialCommand(cmd) {
 }
 
 function applyIncomingReading(readingObj) {
-  const statusKey = resolveReadingStatus(readingObj);
+  const isIdle = activeSession.state === 'idle';
+  const statusKey = isIdle ? 'STANDBY' : resolveReadingStatus(readingObj);
   const normalized = {
     timestamp: readingObj.timestamp || new Date().toISOString(),
     device: readingObj.device || 'CABIN_NOSE_V4',
@@ -295,6 +323,12 @@ function handleSerialLine(rawLine) {
   usbSerial.sensorNanWarning = false;
   setLiveConnectionBadge('usb-ok');
 
+  // Simpan Rs terbaru dan kalibrasi otomatis R0 saat paket bersih pertama diterima
+  usbSerial.latestRs = [...rsVals];
+  if (!usbSerial.autoCalibrated) {
+    usbSerial.autoCalibrated = calibrateR0FromCleanAir(rsVals);
+  }
+
   const mq2_ppm   = hitungPPM(rsVals[0], R0_CALIBRATION.mq2,   574.25, -2.222);
   const mq9_ppm   = hitungPPM(rsVals[1], R0_CALIBRATION.mq9,   1000.0, -2.186);
   const mq135_ppm = hitungPPM(rsVals[2], R0_CALIBRATION.mq135, 116.60, -2.769);
@@ -357,6 +391,8 @@ async function disconnectUSB(silent = false) {
   usbSerial.keepReading = false;
   usbSerial.connected = false;
   usbSerial.sensorNanWarning = false;
+  usbSerial.latestRs = null;
+  usbSerial.autoCalibrated = false;
 
   try {
     if (usbSerial.reader) await usbSerial.reader.cancel();
@@ -424,8 +460,17 @@ window.hubungkanUSB = connectUSB;
 window.disconnectUSB = disconnectUSB;
 window.sendSerialCommand = sendSerialCommand;
 
-// Petakan status kabin (AMAN / WASPADA / BAHAYA) ke warna & label tampilan.
+// Petakan status kabin (STANDBY / AMAN / WASPADA / BAHAYA) ke warna & label tampilan.
 const STATUS_META = {
+  STANDBY: {
+    label: 'STANDBY',
+    valueClass: 'text-2xl font-extrabold text-blue-600',
+    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-700',
+    pillText: 'Sensor siap • Tekan Start untuk mulai sesi',
+    arrowClass: 'text-xs font-bold text-blue-500',
+    arrowText: '\u25CF READY',
+    alert: false
+  },
   AMAN: {
     label: 'AMAN',
     valueClass: 'text-2xl font-extrabold text-emerald-600',
@@ -764,10 +809,13 @@ function captureReadingsIntoSession(historyList) {
     const key = makeReadingKey(item);
     if (!activeSession.capturedKeys.has(key)) {
       activeSession.capturedKeys.add(key);
+      const activeStatus = item.status === 'STANDBY'
+        ? resolveReadingStatus({ sensors: item.sensors })
+        : item.status;
       activeSession.readings.push({
         timestamp: item.timestamp,
         device: item.device || 'CABIN_NOSE_V4',
-        status: item.status,
+        status: activeStatus,
         fase: item.fase || usbSerial.phase,
         sensors: { ...item.sensors }
       });
@@ -783,6 +831,12 @@ function captureReadingsIntoSession(historyList) {
 function startSession() {
   const nameInput = document.getElementById('sessionNameInput');
   if (activeSession.state === 'idle') {
+    // Kunci kalibrasi titik nol udara bersih saat tombol Start ditekan
+    if (usbSerial.latestRs) {
+      calibrateR0FromCleanAir(usbSerial.latestRs);
+      usbSerial.autoCalibrated = true;
+    }
+
     const now = new Date();
     activeSession.startedAt = now.toISOString();
     activeSession.elapsedMs = 0;
@@ -797,7 +851,7 @@ function startSession() {
       activeSession.readings.push({
         timestamp: latestReadingCache.timestamp,
         device: latestReadingCache.device || 'CABIN_NOSE_V4',
-        status: latestReadingCache.status,
+        status: resolveReadingStatus({ sensors: latestReadingCache.sensors }),
         fase: 'baseline',
         sensors: { ...latestReadingCache.sensors }
       });
@@ -992,7 +1046,10 @@ function updateLogsAndActivities(history) {
     const statusKey = resolveReadingStatus(item);
     let dotColor = 'bg-emerald-500';
     let title = `Pembacaan Normal (${escapeHtml(item.device)})`;
-    if (statusKey === 'BAHAYA') {
+    if (statusKey === 'STANDBY') {
+      dotColor = 'bg-blue-500';
+      title = `Standby Pra-Sesi (${escapeHtml(item.device)})`;
+    } else if (statusKey === 'BAHAYA') {
       dotColor = 'bg-rose-500';
       title = 'Peringatan Bahaya: Gas Tinggi!';
     } else if (statusKey === 'WASPADA') {
@@ -1020,7 +1077,9 @@ function updateLogsAndActivities(history) {
 
   const tableHtml = reversed.map(item => {
     const statusKey = resolveReadingStatus(item);
-    const badge = statusKey === 'BAHAYA'
+    const badge = statusKey === 'STANDBY'
+      ? 'bg-blue-50 text-blue-700'
+      : statusKey === 'BAHAYA'
       ? 'bg-rose-50 text-rose-700'
       : statusKey === 'WASPADA'
       ? 'bg-amber-50 text-amber-700'
@@ -1141,7 +1200,9 @@ function viewSessionDetail(sessionId) {
   const detailBody = document.getElementById('sessionDetailTableBody');
   detailBody.innerHTML = session.readings.map((item, idx) => {
     const statusKey = resolveReadingStatus(item);
-    const badge = statusKey === 'BAHAYA'
+    const badge = statusKey === 'STANDBY'
+      ? 'bg-blue-50 text-blue-700'
+      : statusKey === 'BAHAYA'
       ? 'bg-rose-50 text-rose-700'
       : statusKey === 'WASPADA'
       ? 'bg-amber-50 text-amber-700'
@@ -1198,10 +1259,11 @@ function renderSessionDetailChart(session) {
         { label: 'MQ-135 (VOC)',       data: valuesOf('mq135_voc_ppm'),        borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
         { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4] },
         { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 },
-        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 }
+        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 }
       ]
     },
     options: {
+      animation: false,
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
@@ -1220,7 +1282,17 @@ function renderSessionDetailChart(session) {
           boxPadding: 5,
           usePointStyle: true,
           titleFont: { weight: 'bold', size: 12 },
-          bodyFont: { family: 'JetBrains Mono', size: 11 }
+          bodyFont: { family: 'JetBrains Mono', size: 11 },
+          callbacks: {
+            label: function (ctx) {
+              const label = ctx.dataset.label || '';
+              const val = Number(ctx.parsed.y || 0);
+              if (label.includes('MQ-3')) {
+                return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
+              }
+              return ` ${label}: ${val.toFixed(1)} PPM`;
+            }
+          }
         }
       },
       scales: {
@@ -1351,7 +1423,7 @@ function parseCsvToReadings(csvText) {
 
   const headers = parseCsvLine(headerLine, delimiter).map(normalizeHeaderKey);
   const timestampIdx = headers.findIndex(h => h.includes('timestamp') || h.includes('waktu') || h === 'time' || h === 'date');
-  const deviceIdx = headers.findIndex(h => h.includes('device') || h.includes('perangkat') || h.includes('unit'));
+  const deviceIdx = headers.findIndex(h => h.includes('device') || h.includes('perangkat') || h === 'unit');
   const statusIdx = headers.findIndex(h => h.includes('status') || h.includes('kondisi'));
 
   const sensorIndices = {};
