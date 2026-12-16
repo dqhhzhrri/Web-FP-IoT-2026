@@ -1,10 +1,12 @@
 {
   "name": "cabin-nose-api",
   "version": "1.0.0",
-  "description": "",
+  "description": "Serial Bridge Cabin-Nose v4 ke Vercel",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "live": "node scripts/serial-bridge.js",
+    "server": "nodemon index.js",
+    "dev": "concurrently -n SERVER,SERIAL -c cyan,green \"npm run server\" \"npm run live\""
   },
   "keywords": [],
   "author": "",
@@ -17,6 +19,7 @@
     "serialport": "^13.0.0"
   },
   "devDependencies": {
+    "concurrently": "^10.1.0",
     "nodemon": "^3.1.14"
   },
   "allowScripts": {

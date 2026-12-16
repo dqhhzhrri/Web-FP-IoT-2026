@@ -919,13 +919,13 @@
       });
     });
 
-    // 5. Cek koneksi live dari endpoint Express /api/cabin-nose/latest
+    // 5. Cek status live dari endpoint Express /api/cabin-nose/latest
     fetch('/api/cabin-nose/latest')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (data && data.device) {
+        if (data && data.status) {
           const label = document.getElementById('liveStatusLabel');
-          label.textContent = `${data.device} • Live`;
+          label.textContent = `Status Kabin: ${data.status} • Live`;
         }
       })
       .catch(() => {});

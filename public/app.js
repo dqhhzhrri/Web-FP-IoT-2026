@@ -1,11 +1,11 @@
 // Definisi Metadata 6 Sensor MQ
 const SENSORS_META = [
-  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350,  dec: 1, color: '#f97316' },
-  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, dec: 3, color: '#8b5cf6' },
-  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500,  dec: 1, color: '#06b6d4' },
-  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,   dec: 1, color: '#ef4444' },
-  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350,  dec: 1, color: '#eab308' },
-  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350,  dec: 1, color: '#10b981' }
+  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350, warn: 150, danger: 300, dec: 1, color: '#f97316' },
+  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, warn: 0.12, danger: 0.25, dec: 3, color: '#8b5cf6' },
+  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500, warn: 200, danger: 400, dec: 1, color: '#06b6d4' },
+  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50, warn: 15, danger: 35, dec: 1, color: '#ef4444' },
+  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#eab308' },
+  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#10b981' }
 ];
 
 const SESSIONS_STORAGE_KEY = 'cabin_nose_sessions_v1';
@@ -92,6 +92,56 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// Petakan status kabin (AMAN / WASPADA / BAHAYA) ke warna & label tampilan.
+const STATUS_META = {
+  AMAN: {
+    label: 'AMAN',
+    valueClass: 'text-2xl font-extrabold text-emerald-600',
+    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700',
+    pillText: 'Udara kabin bersih',
+    arrowClass: 'text-xs font-bold text-emerald-600',
+    arrowText: '\u25CF OK',
+    alert: false
+  },
+  WASPADA: {
+    label: 'WASPADA',
+    valueClass: 'text-2xl font-extrabold text-amber-600',
+    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700',
+    pillText: 'Kualitas udara menurun',
+    arrowClass: 'text-xs font-bold text-amber-600',
+    arrowText: '\u25B2 WARN',
+    alert: true
+  },
+  BAHAYA: {
+    label: 'BAHAYA',
+    valueClass: 'text-2xl font-extrabold text-rose-600',
+    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700',
+    pillText: 'Gas berbahaya terdeteksi!',
+    arrowClass: 'text-xs font-bold text-rose-600',
+    arrowText: '\u25B2 ALERT',
+    alert: true
+  }
+};
+
+function resolveReadingStatus(reading) {
+  const provided = typeof reading?.status === 'string' ? reading.status.trim().toUpperCase() : '';
+  if (STATUS_META[provided]) {
+    return provided;
+  }
+  const sensors = reading?.sensors || {};
+  let status = 'AMAN';
+  for (const meta of SENSORS_META) {
+    const val = Number(sensors[meta.key] || 0);
+    if (val >= meta.danger) {
+      return 'BAHAYA';
+    }
+    if (val >= meta.warn) {
+      status = 'WASPADA';
+    }
+  }
+  return status;
+}
+
 function formatDuration(totalSeconds) {
   const safeSec = Math.max(0, Math.floor(Number(totalSeconds) || 0));
   const hours = String(Math.floor(safeSec / 3600)).padStart(2, '0');
@@ -176,11 +226,21 @@ function renderSensorCards(sensorsData = {}) {
     const val = Number(sensorsData[m.key] || 0);
     const pct = Math.min(100, Math.max(0, (val / m.max) * 100));
 
+    let badgeClass = 'bg-emerald-50 text-emerald-700';
+    let badgeText = 'Aman';
+    if (val >= m.danger) {
+      badgeClass = 'bg-rose-50 text-rose-700';
+      badgeText = 'Bahaya';
+    } else if (val >= m.warn) {
+      badgeClass = 'bg-amber-50 text-amber-700';
+      badgeText = 'Waspada';
+    }
+
     return `
       <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:border-blue-300 transition">
         <div class="flex items-center justify-between">
           <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 mono">${m.code}</span>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-50 text-slate-500 mono">${m.unit}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${badgeText}</span>
         </div>
         <div class="mt-3">
           <div class="text-xs font-semibold text-slate-700">${m.name}</div>
@@ -194,8 +254,8 @@ function renderSensorCards(sensorsData = {}) {
           <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background-color:${m.color}"></div>
         </div>
         <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 mono">
-          <span>Skala: 0</span>
-          <span>Maks: ${m.max} ${m.unit}</span>
+          <span>Waspada: ${m.warn}</span>
+          <span>Bahaya: ${m.danger} ${m.unit}</span>
         </div>
       </div>
     `;
@@ -324,6 +384,7 @@ function captureReadingsIntoSession(historyList) {
       activeSession.readings.push({
         timestamp: item.timestamp,
         device: item.device || 'CABIN_NOSE_01',
+        status: item.status,
         sensors: { ...item.sensors }
       });
       added = true;
@@ -350,6 +411,7 @@ function startSession() {
       activeSession.readings.push({
         timestamp: latestReadingCache.timestamp,
         device: latestReadingCache.device || 'CABIN_NOSE_01',
+        status: latestReadingCache.status,
         sensors: { ...latestReadingCache.sensors }
       });
     }
@@ -465,6 +527,30 @@ function updateDashboardUI(latest, history) {
   document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
   document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(1);
 
+  // KPI 1: Status Kualitas Udara Kabin
+  const statusEl = document.getElementById('kpiStatusValue');
+  const pillEl = document.getElementById('kpiStatusPill');
+  const arrowEl = document.getElementById('kpiStatusArrow');
+  const alertDot = document.getElementById('alertIndicator');
+  const statusKey = resolveReadingStatus(latest);
+  const statusMeta = STATUS_META[statusKey];
+
+  if (statusEl) {
+    statusEl.textContent = statusMeta.label;
+    statusEl.className = statusMeta.valueClass;
+  }
+  if (pillEl) {
+    pillEl.className = statusMeta.pillClass;
+    pillEl.textContent = statusMeta.pillText;
+  }
+  if (arrowEl) {
+    arrowEl.className = statusMeta.arrowClass;
+    arrowEl.textContent = statusMeta.arrowText;
+  }
+  if (alertDot) {
+    alertDot.classList.toggle('hidden', !statusMeta.alert);
+  }
+
   // KPI 2: Active Sensors
   document.getElementById('kpiActiveCount').textContent = '6';
   document.getElementById('kpiActivePct').textContent = '100%';
@@ -491,6 +577,11 @@ function updateDashboardUI(latest, history) {
   document.getElementById('subLPG').textContent = s.mq2_asap_ppm.toFixed(1);
   document.getElementById('subHC').textContent = s.mq9_hidrokarbon_ppm.toFixed(1);
 
+  const subSessionSamples = document.getElementById('subSessionSamples');
+  if (subSessionSamples) subSessionSamples.textContent = String(history.length);
+  const subSessionSource = document.getElementById('subSessionSource');
+  if (subSessionSource) subSessionSource.textContent = statusMeta.label;
+
   renderSensorCards(s);
 }
 
@@ -505,20 +596,29 @@ function updateLogsAndActivities(history) {
       </div>
     `;
     document.getElementById('logsTableBody').innerHTML = `
-      <tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
+      <tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
     `;
     return;
   }
 
   const actHtml = reversed.slice(0, 6).map(item => {
-    const title = `Pembacaan Sensor (${escapeHtml(item.device)})`;
+    const statusKey = resolveReadingStatus(item);
+    let dotColor = 'bg-emerald-500';
+    let title = `Pembacaan Normal (${escapeHtml(item.device)})`;
+    if (statusKey === 'BAHAYA') {
+      dotColor = 'bg-rose-500';
+      title = 'Peringatan Bahaya: Gas Tinggi!';
+    } else if (statusKey === 'WASPADA') {
+      dotColor = 'bg-amber-500';
+      title = 'Waspada: Udara Kabin Menurun';
+    }
     const timeStr = formatTimeOnly(item.timestamp);
     const summary = `CO: ${item.sensors.mq7_co_ppm.toFixed(1)} ppm • VOC: ${item.sensors.mq135_voc_ppm.toFixed(0)} ppm`;
 
     return `
       <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
         <div class="flex items-start gap-3 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full bg-blue-500 mt-1.5 shrink-0"></span>
+          <span class="w-2.5 h-2.5 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
           <div class="min-w-0">
             <p class="text-xs font-bold text-slate-800 truncate">${title}</p>
             <p class="text-[11px] text-slate-400 truncate mt-0.5 mono">${summary}</p>
@@ -532,10 +632,18 @@ function updateLogsAndActivities(history) {
   document.getElementById('recentActivityList').innerHTML = actHtml;
 
   const tableHtml = reversed.map(item => {
+    const statusKey = resolveReadingStatus(item);
+    const badge = statusKey === 'BAHAYA'
+      ? 'bg-rose-50 text-rose-700'
+      : statusKey === 'WASPADA'
+      ? 'bg-amber-50 text-amber-700'
+      : 'bg-emerald-50 text-emerald-700';
+
     return `
       <tr class="hover:bg-slate-50">
         <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
         <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
+        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
         <td class="py-2.5 px-4">${item.sensors.mq2_asap_ppm.toFixed(1)}</td>
         <td class="py-2.5 px-4">${item.sensors.mq3_alkohol_mgl.toFixed(3)}</td>
         <td class="py-2.5 px-4">${item.sensors.mq135_voc_ppm.toFixed(1)}</td>
@@ -645,11 +753,19 @@ function viewSessionDetail(sessionId) {
   }).join('');
 
   const detailBody = document.getElementById('sessionDetailTableBody');
-  detailBody.innerHTML = session.readings.map((item, idx) => `
+  detailBody.innerHTML = session.readings.map((item, idx) => {
+    const statusKey = resolveReadingStatus(item);
+    const badge = statusKey === 'BAHAYA'
+      ? 'bg-rose-50 text-rose-700'
+      : statusKey === 'WASPADA'
+      ? 'bg-amber-50 text-amber-700'
+      : 'bg-emerald-50 text-emerald-700';
+    return `
     <tr class="hover:bg-slate-50">
       <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
       <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
       <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_01')}</td>
+      <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl).toFixed(3)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm).toFixed(1)}</td>
@@ -657,7 +773,8 @@ function viewSessionDetail(sessionId) {
       <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm).toFixed(1)}</td>
     </tr>
-  `).join('');
+    `;
+  }).join('');
 
   panel.classList.remove('hidden');
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -772,6 +889,7 @@ function parseCsvToReadings(csvText) {
   const headers = parseCsvLine(headerLine, delimiter).map(normalizeHeaderKey);
   const timestampIdx = headers.findIndex(h => h.includes('timestamp') || h.includes('waktu') || h === 'time' || h === 'date');
   const deviceIdx = headers.findIndex(h => h.includes('device') || h.includes('perangkat') || h.includes('unit'));
+  const statusIdx = headers.findIndex(h => h.includes('status') || h.includes('kondisi'));
 
   const sensorIndices = {};
   headers.forEach((h, idx) => {
@@ -810,8 +928,9 @@ function parseCsvToReadings(csvText) {
       ? parsedDate.toISOString()
       : (rawTimestamp || new Date(Date.now() + rowIdx * 1000).toISOString());
     const device = deviceIdx >= 0 && cols[deviceIdx] ? cols[deviceIdx] : 'IMPORT_CSV';
+    const status = statusIdx >= 0 ? cols[statusIdx] : '';
 
-    readings.push({ timestamp, device, sensors });
+    readings.push({ timestamp, device, status, sensors });
   }
 
   if (!readings.length) {
@@ -857,8 +976,9 @@ function parseJsonToReadings(jsonText) {
     const device = typeof item.device === 'string' && item.device.trim()
       ? item.device.trim()
       : 'IMPORT_JSON';
+    const status = typeof item.status === 'string' ? item.status.trim() : '';
 
-    readings.push({ timestamp, device, sensors });
+    readings.push({ timestamp, device, status, sensors });
   });
 
   if (!readings.length) {
@@ -983,10 +1103,11 @@ function switchTab(tabName) {
 
 // Export Riwayat ke CSV
 function buildReadingsCsv(readings) {
-  const headers = ['Timestamp,Device,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
+  const headers = ['Timestamp,Device,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
   const rows = readings.map(r => [
     `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
     `"${String(r.device ?? 'CABIN_NOSE_01').replace(/"/g, '""')}"`,
+    resolveReadingStatus(r),
     r.sensors.mq2_asap_ppm,
     r.sensors.mq3_alkohol_mgl,
     r.sensors.mq135_voc_ppm,
