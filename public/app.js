@@ -1,11 +1,11 @@
 // Definisi Metadata 6 Sensor MQ
 const SENSORS_META = [
-  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350, warn: 150, danger: 300, dec: 1, color: '#f97316' },
-  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, warn: 0.12, danger: 0.25, dec: 3, color: '#8b5cf6' },
-  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500, warn: 200, danger: 400, dec: 1, color: '#06b6d4' },
-  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50, warn: 15, danger: 35, dec: 1, color: '#ef4444' },
-  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#eab308' },
-  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#10b981' }
+  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350, warn: 150,  danger: 300,  dec: 1, color: '#f97316' },
+  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, warn: 0.05, danger: 0.25, dec: 3, color: '#8b5cf6' },
+  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500, warn: 200,  danger: 400,  dec: 1, color: '#06b6d4' },
+  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,  warn: 15,   danger: 35,   dec: 1, color: '#ef4444' },
+  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350, warn: 200,  danger: 300,  dec: 1, color: '#eab308' },
+  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200,  danger: 300,  dec: 1, color: '#10b981' }
 ];
 
 // Nilai kalibrasi R0 (kOhm) untuk konversi Rs dari firmware PlatformIO
