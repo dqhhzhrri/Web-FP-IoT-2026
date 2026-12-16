@@ -8,12 +8,42 @@ const SENSORS_META = [
   { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200, danger: 300, dec: 1, color: '#10b981' }
 ];
 
+// Nilai kalibrasi R0 (kOhm) untuk konversi Rs dari firmware PlatformIO
+const R0_CALIBRATION = {
+  mq2: 10.0,
+  mq3: 15.0,
+  mq135: 12.0,
+  mq7: 8.0,
+  mq9: 9.0,
+  mq4: 11.0
+};
+
+// Durasi protokol pengujian per sesi (detik)
+const PROTOCOL_DURATIONS = {
+  baseline: 60,   // Fase 1: 1 menit
+  paparan: 60,    // Fase 2: 1 menit
+  recovery: 240   // Fase 3: 4 menit (rentang 3–5 menit)
+};
+
 const SESSIONS_STORAGE_KEY = 'cabin_nose_sessions_v1';
 
 let cachedHistory = [];
 let latestReadingCache = null;
 let savedSessions = [];
 let selectedSessionId = null;
+
+// State Web Serial untuk ESP32-C3 Super Mini
+const usbSerial = {
+  connected: false,
+  port: null,
+  reader: null,
+  writer: null,
+  keepReading: false,
+  lastServerSyncMs: 0,
+  sensorNanWarning: false,
+  phase: 'idle',
+  phaseRemainingSec: 0
+};
 
 // State Sesi Perekaman (idle | recording | paused)
 const activeSession = {
@@ -93,6 +123,283 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+// ==================== KONEKSI WEB SERIAL (ESP32-C3 SUPER MINI) ====================
+function hitungPPM(rsKOhm, r0KOhm, a, b) {
+  if (!Number.isFinite(rsKOhm) || rsKOhm <= 0) return 0;
+  const ratio = Math.max(0.0001, rsKOhm / r0KOhm);
+  return a * Math.pow(ratio, b);
+}
+
+function updateUsbButtonUI() {
+  const buttons = Array.from(document.querySelectorAll('button')).filter(btn => {
+    const id = (btn.id || '').toLowerCase();
+    const txt = (btn.textContent || '').toLowerCase();
+    return id.includes('usb') || txt.includes('hubungkan usb') || txt.includes('usb terhubung');
+  });
+
+  buttons.forEach(btn => {
+    if (usbSerial.connected) {
+      btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200', 'hover:bg-slate-50');
+      btn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-600', 'hover:bg-emerald-700');
+      btn.innerHTML = '<span>● USB Terhubung</span>';
+    } else {
+      btn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600', 'hover:bg-emerald-700');
+      btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200', 'hover:bg-slate-50');
+      btn.innerHTML = '<span>↥ Hubungkan USB</span>';
+    }
+  });
+}
+
+function setLiveConnectionBadge(mode) {
+  const liveBadge = document.getElementById('liveBadge');
+  const liveDot = document.getElementById('liveDot');
+  const liveText = document.getElementById('liveText');
+  if (!liveBadge || !liveDot || !liveText) return;
+
+  if (mode === 'usb-ok') {
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+    liveText.textContent = 'USB ESP32-C3 Aktif';
+  } else if (mode === 'usb-nan') {
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+    liveText.textContent = 'USB Terhubung (Sensor NaN - Cek 5V)';
+  } else if (mode === 'server-ok') {
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+    liveText.textContent = 'Perangkat Terhubung';
+  } else if (mode === 'ready') {
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+    liveText.textContent = 'Siap Menerima Data';
+  } else {
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+    liveText.textContent = 'Koneksi Terputus';
+  }
+}
+
+async function sendSerialCommand(cmd) {
+  if (!usbSerial.connected || !usbSerial.writer) return false;
+  try {
+    const encoder = new TextEncoder();
+    await usbSerial.writer.write(encoder.encode(String(cmd).trim() + '\n'));
+    return true;
+  } catch (err) {
+    console.warn('Gagal mengirim perintah serial:', err.message);
+    return false;
+  }
+}
+
+function applyIncomingReading(readingObj) {
+  const statusKey = resolveReadingStatus(readingObj);
+  const normalized = {
+    timestamp: readingObj.timestamp || new Date().toISOString(),
+    device: readingObj.device || 'CABIN_NOSE_C3',
+    status: statusKey,
+    fase: readingObj.fase || usbSerial.phase,
+    sensors: {
+      mq2_asap_ppm: Number(readingObj.sensors.mq2_asap_ppm || 0),
+      mq3_alkohol_mgl: Number(readingObj.sensors.mq3_alkohol_mgl || 0),
+      mq135_voc_ppm: Number(readingObj.sensors.mq135_voc_ppm || 0),
+      mq7_co_ppm: Number(readingObj.sensors.mq7_co_ppm || 0),
+      mq9_hidrokarbon_ppm: Number(readingObj.sensors.mq9_hidrokarbon_ppm || 0),
+      mq4_metana_ppm: Number(readingObj.sensors.mq4_metana_ppm || 0)
+    }
+  };
+
+  cachedHistory.push(normalized);
+  if (cachedHistory.length > 50) {
+    cachedHistory = cachedHistory.slice(-50);
+  }
+
+  refreshChartFromHistory(cachedHistory);
+  updateDashboardUI(normalized, cachedHistory);
+  updateLogsAndActivities(cachedHistory);
+  captureReadingsIntoSession([normalized]);
+
+  // Sinkronkan ke API Vercel setiap 2 detik agar riwayat cloud tetap terisi
+  const now = Date.now();
+  if (now - usbSerial.lastServerSyncMs >= 2000) {
+    usbSerial.lastServerSyncMs = now;
+    fetch(`${getApiBase()}/api/cabin-nose`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        device: normalized.device,
+        status: normalized.status,
+        fase: normalized.fase,
+        ...normalized.sensors
+      })
+    }).catch(() => {});
+  }
+}
+
+function handleSerialLine(rawLine) {
+  const line = rawLine.trim();
+  if (!line || line.startsWith('#') || line.startsWith('millis,')) return;
+
+  // Format 1: JSON dari firmware lama
+  if (line.startsWith('Mengirim:') || line.startsWith('{')) {
+    try {
+      const jsonStr = line.startsWith('Mengirim:') ? line.replace('Mengirim:', '').trim() : line;
+      const data = JSON.parse(jsonStr);
+      const sensors = data.sensors || data;
+      usbSerial.sensorNanWarning = false;
+      setLiveConnectionBadge('usb-ok');
+      applyIncomingReading({
+        timestamp: new Date().toISOString(),
+        device: data.device || 'CABIN_NOSE_C3',
+        status: data.status,
+        sensors
+      });
+    } catch (_) {}
+    return;
+  }
+
+  // Format 2: CSV 16 kolom dari firmware PlatformIO Arra
+  // millis,sesi,fase,pompa,mq2,mq9,mq135,mq4,mq7,mq3,rs_mq2,rs_mq9,rs_mq135,rs_mq4,rs_mq7,rs_mq3
+  const cols = line.split(',');
+  if (cols.length !== 16) return;
+
+  const rsVals = cols.slice(10, 16).map(Number);
+  if (rsVals.some(v => Number.isNaN(v))) {
+    if (!usbSerial.sensorNanWarning) {
+      usbSerial.sensorNanWarning = true;
+      setLiveConnectionBadge('usb-nan');
+    }
+    return;
+  }
+
+  usbSerial.sensorNanWarning = false;
+  setLiveConnectionBadge('usb-ok');
+
+  const mq2_ppm   = hitungPPM(rsVals[0], R0_CALIBRATION.mq2,   574.25, -2.222);
+  const mq9_ppm   = hitungPPM(rsVals[1], R0_CALIBRATION.mq9,   1000.0, -2.186);
+  const mq135_ppm = hitungPPM(rsVals[2], R0_CALIBRATION.mq135, 116.60, -2.769);
+  const mq4_ppm   = hitungPPM(rsVals[3], R0_CALIBRATION.mq4,   1012.7, -2.786);
+  const mq7_ppm   = hitungPPM(rsVals[4], R0_CALIBRATION.mq7,   99.04,  -1.518);
+  const mq3_mgl   = hitungPPM(rsVals[5], R0_CALIBRATION.mq3,   0.40,   -1.431);
+
+  applyIncomingReading({
+    timestamp: new Date().toISOString(),
+    device: 'CABIN_NOSE_C3',
+    fase: usbSerial.phase !== 'idle' ? usbSerial.phase : (cols[2] || 'idle'),
+    sensors: {
+      mq2_asap_ppm: Number(mq2_ppm.toFixed(2)),
+      mq3_alkohol_mgl: Number(mq3_mgl.toFixed(3)),
+      mq135_voc_ppm: Number(mq135_ppm.toFixed(2)),
+      mq7_co_ppm: Number(mq7_ppm.toFixed(2)),
+      mq9_hidrokarbon_ppm: Number(mq9_ppm.toFixed(2)),
+      mq4_metana_ppm: Number(mq4_ppm.toFixed(2))
+    }
+  });
+}
+
+async function readSerialLoop() {
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  try {
+    while (usbSerial.port && usbSerial.port.readable && usbSerial.keepReading) {
+      usbSerial.reader = usbSerial.port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await usbSerial.reader.read();
+          if (done) break;
+          if (value) {
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+            for (const line of lines) {
+              handleSerialLine(line);
+            }
+          }
+        }
+      } finally {
+        usbSerial.reader.releaseLock();
+        usbSerial.reader = null;
+      }
+    }
+  } catch (err) {
+    if (usbSerial.keepReading) {
+      console.warn('Koneksi USB terputus:', err.message);
+    }
+  } finally {
+    await disconnectUSB(true);
+  }
+}
+
+async function disconnectUSB(silent = false) {
+  usbSerial.keepReading = false;
+  usbSerial.connected = false;
+  usbSerial.sensorNanWarning = false;
+
+  try {
+    if (usbSerial.reader) await usbSerial.reader.cancel();
+  } catch (_) {}
+
+  try {
+    if (usbSerial.writer) {
+      usbSerial.writer.releaseLock();
+      usbSerial.writer = null;
+    }
+  } catch (_) {}
+
+  try {
+    if (usbSerial.port) {
+      await usbSerial.port.close();
+      usbSerial.port = null;
+    }
+  } catch (_) {}
+
+  updateUsbButtonUI();
+  if (!silent) {
+    setLiveConnectionBadge('ready');
+  }
+}
+
+async function connectUSB() {
+  if (usbSerial.connected) {
+    await disconnectUSB();
+    return;
+  }
+
+  if (!('serial' in navigator)) {
+    alert('Browser ini tidak mendukung Web Serial API. Gunakan Google Chrome atau Microsoft Edge di laptop.');
+    return;
+  }
+
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+
+    // Wajib untuk ESP32-C3 Super Mini (Native USB CDC) agar stream serial mulai mengalir
+    try {
+      await port.setSignals({ dataTerminalReady: true, requestToSend: false });
+    } catch (_) {}
+
+    usbSerial.port = port;
+    usbSerial.connected = true;
+    usbSerial.keepReading = true;
+    usbSerial.writer = port.writable ? port.writable.getWriter() : null;
+
+    updateUsbButtonUI();
+    setLiveConnectionBadge('usb-ok');
+    readSerialLoop();
+  } catch (err) {
+    if (err.name !== 'NotFoundError') {
+      alert('Gagal menghubungkan USB ESP32-C3: ' + err.message);
+    }
+  }
+}
+
+// Alias global agar kompatibel dengan berbagai nama onclick di HTML
+window.connectUSB = connectUSB;
+window.hubungkanUSB = connectUSB;
+window.disconnectUSB = disconnectUSB;
+window.sendSerialCommand = sendSerialCommand;
 
 // Petakan status kabin (AMAN / WASPADA / BAHAYA) ke warna & label tampilan.
 const STATUS_META = {
@@ -219,6 +526,19 @@ function mergeSessionsLists(serverList, localList) {
   );
 }
 
+function refreshChartFromHistory(historyList) {
+  gasChart.data.labels = historyList.map(d =>
+    new Date(d.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  );
+  gasChart.data.datasets[0].data = historyList.map(d => d.sensors.mq2_asap_ppm);
+  gasChart.data.datasets[1].data = historyList.map(d => d.sensors.mq7_co_ppm);
+  gasChart.data.datasets[2].data = historyList.map(d => d.sensors.mq135_voc_ppm);
+  gasChart.data.datasets[3].data = historyList.map(d => d.sensors.mq3_alkohol_mgl * 100);
+  gasChart.data.datasets[4].data = historyList.map(d => d.sensors.mq9_hidrokarbon_ppm);
+  gasChart.data.datasets[5].data = historyList.map(d => d.sensors.mq4_metana_ppm);
+  gasChart.update('none');
+}
+
 // Render Kartu Sensor ke Container
 function renderSensorCards(sensorsData = {}) {
   const filterText = (document.getElementById('searchInput')?.value || '').toLowerCase();
@@ -272,9 +592,46 @@ function filterSensors() {
   renderSensorCards(latest);
 }
 
+// Sinkronisasi transisi fase otomatis (Baseline 60s -> Paparan 60s -> Recovery 240s)
+function advanceProtocolPhaseIfNeeded(elapsedSec) {
+  if (!usbSerial.connected || activeSession.state !== 'recording') return;
+
+  const tBase = PROTOCOL_DURATIONS.baseline;
+  const tPaparan = tBase + PROTOCOL_DURATIONS.paparan;
+  const tTotal = tPaparan + PROTOCOL_DURATIONS.recovery;
+
+  if (elapsedSec < tBase) {
+    usbSerial.phaseRemainingSec = tBase - elapsedSec;
+    if (usbSerial.phase !== 'baseline') {
+      usbSerial.phase = 'baseline';
+      sendSerialCommand('on');
+      sendSerialCommand('b');
+    }
+  } else if (elapsedSec < tPaparan) {
+    usbSerial.phaseRemainingSec = tPaparan - elapsedSec;
+    if (usbSerial.phase !== 'paparan') {
+      usbSerial.phase = 'paparan';
+      sendSerialCommand('p');
+    }
+  } else if (elapsedSec < tTotal) {
+    usbSerial.phaseRemainingSec = tTotal - elapsedSec;
+    if (usbSerial.phase !== 'recovery') {
+      usbSerial.phase = 'recovery';
+      sendSerialCommand('r');
+    }
+  } else if (usbSerial.phase !== 'selesai') {
+    usbSerial.phase = 'selesai';
+    usbSerial.phaseRemainingSec = 0;
+    sendSerialCommand('i');
+    sendSerialCommand('off');
+  }
+}
+
 // Update Tampilan Kontrol Sesi & KPI Kartu 1
 function updateSessionUI() {
   const elapsedSec = getActiveSessionElapsedSeconds();
+  advanceProtocolPhaseIfNeeded(elapsedSec);
+
   const formattedTime = formatDuration(elapsedSec);
   const sampleCount = activeSession.readings.length;
 
@@ -298,9 +655,12 @@ function updateSessionUI() {
   if (kpiDuration) kpiDuration.textContent = formattedTime;
 
   if (activeSession.state === 'recording') {
+    const faseInfo = usbSerial.connected
+      ? ` • ${usbSerial.phase.toUpperCase()} (${usbSerial.phaseRemainingSec}s)`
+      : '';
     if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
     if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
-    if (stateText) stateText.textContent = 'Merekam Sesi';
+    if (stateText) stateText.textContent = `Merekam Sesi${faseInfo}`;
     if (startBtn) startBtn.disabled = true;
     if (startBtnText) startBtnText.textContent = 'Start';
     if (pauseBtn) pauseBtn.disabled = false;
@@ -308,12 +668,12 @@ function updateSessionUI() {
     if (nameInput) nameInput.disabled = false;
 
     if (kpiState) {
-      kpiState.textContent = 'MEREKAM';
+      kpiState.textContent = usbSerial.connected ? usbSerial.phase.toUpperCase() : 'MEREKAM';
       kpiState.className = 'text-2xl font-extrabold text-emerald-600';
     }
     if (kpiPill) {
       kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
-      kpiPill.textContent = `${sampleCount} sampel terekam pada sesi aktif`;
+      kpiPill.textContent = `${sampleCount} sampel terekam${faseInfo}`;
     }
   } else if (activeSession.state === 'paused') {
     if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
@@ -385,8 +745,9 @@ function captureReadingsIntoSession(historyList) {
       activeSession.capturedKeys.add(key);
       activeSession.readings.push({
         timestamp: item.timestamp,
-        device: item.device || 'CABIN_NOSE_01',
+        device: item.device || 'CABIN_NOSE_C3',
         status: item.status,
+        fase: item.fase || usbSerial.phase,
         sensors: { ...item.sensors }
       });
       added = true;
@@ -407,13 +768,16 @@ function startSession() {
     activeSession.readings = [];
     activeSession.capturedKeys = new Set();
     activeSession.name = (nameInput?.value || '').trim();
+    usbSerial.phase = 'idle';
+
     if (latestReadingCache) {
       const initialKey = makeReadingKey(latestReadingCache);
       activeSession.capturedKeys.add(initialKey);
       activeSession.readings.push({
         timestamp: latestReadingCache.timestamp,
-        device: latestReadingCache.device || 'CABIN_NOSE_01',
+        device: latestReadingCache.device || 'CABIN_NOSE_C3',
         status: latestReadingCache.status,
+        fase: 'baseline',
         sensors: { ...latestReadingCache.sensors }
       });
     }
@@ -479,6 +843,14 @@ async function stopSession() {
   }
   stopSessionTimer();
 
+  // Kembalikan ESP32-C3 ke posisi idle & matikan pompa saat sesi selesai
+  if (usbSerial.connected) {
+    usbSerial.phase = 'idle';
+    usbSerial.phaseRemainingSec = 0;
+    sendSerialCommand('i');
+    sendSerialCommand('off');
+  }
+
   const nameInput = document.getElementById('sessionNameInput');
   const customName = (nameInput?.value || activeSession.name || '').trim();
   const readingsToSave = [...activeSession.readings];
@@ -486,7 +858,6 @@ async function stopSession() {
   const endedAt = new Date().toISOString();
   const durationSec = Math.max(0, Math.round(activeSession.elapsedMs / 1000));
 
-  // Reset active session state
   activeSession.state = 'idle';
   activeSession.name = '';
   activeSession.startedAt = null;
@@ -502,11 +873,11 @@ async function stopSession() {
     return;
   }
 
-  const defaultName = `Sesi ${formatDateTime(startedAt)}`;
+  const defaultName = `Sesi ${savedSessions.length + 1} (${formatDateTime(startedAt)})`;
   const sessionPayload = {
     id: `ses_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: customName || defaultName,
-    device: readingsToSave[readingsToSave.length - 1].device || 'CABIN_NOSE_01',
+    device: readingsToSave[readingsToSave.length - 1].device || 'CABIN_NOSE_C3',
     source: 'recorded',
     startedAt,
     endedAt,
@@ -529,7 +900,6 @@ function updateDashboardUI(latest, history) {
   document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
   document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(1);
 
-  // KPI 1: Status Kualitas Udara Kabin
   const statusEl = document.getElementById('kpiStatusValue');
   const pillEl = document.getElementById('kpiStatusPill');
   const arrowEl = document.getElementById('kpiStatusArrow');
@@ -553,14 +923,12 @@ function updateDashboardUI(latest, history) {
     alertDot.classList.toggle('hidden', !statusMeta.alert);
   }
 
-  // KPI 2: Active Sensors
   document.getElementById('kpiActiveCount').textContent = '6';
   document.getElementById('kpiActivePct').textContent = '100%';
   const healthBadge = document.getElementById('kpiSensorHealthBadge');
   healthBadge.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
   healthBadge.textContent = 'Semua Sensor Aktif';
 
-  // KPI 3: Highest Gas Reading
   const ppmCandidates = [
     { name: 'MQ-2 (Asap)', val: s.mq2_asap_ppm },
     { name: 'MQ-135 (VOC)', val: s.mq135_voc_ppm },
@@ -574,7 +942,6 @@ function updateDashboardUI(latest, history) {
   document.getElementById('subAlc').textContent = s.mq3_alkohol_mgl.toFixed(3);
   document.getElementById('subCH4').textContent = s.mq4_metana_ppm.toFixed(1);
 
-  // KPI 4: Recorded Samples
   document.getElementById('kpiPacketCount').textContent = history.length;
   document.getElementById('subLPG').textContent = s.mq2_asap_ppm.toFixed(1);
   document.getElementById('subHC').textContent = s.mq9_hidrokarbon_ppm.toFixed(1);
@@ -699,7 +1066,7 @@ function renderSessionsTable() {
       <tr class="${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50'} transition">
         <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(session.name)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${sourceBadge}</td>
-        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_01')}</td>
+        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_C3')}</td>
         <td class="py-3 px-4 mono text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(session.startedAt))}</td>
         <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${formatDuration(session.durationSec)}</td>
         <td class="py-3 px-4 mono font-semibold text-slate-700 whitespace-nowrap">${session.readings.length} sampel</td>
@@ -734,9 +1101,8 @@ function viewSessionDetail(sessionId) {
   }
 
   document.getElementById('sessionDetailMeta').textContent =
-    `${session.device || 'CABIN_NOSE_01'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
+    `${session.device || 'CABIN_NOSE_C3'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
 
-  // Ringkasan rata-rata & maksimum per sensor
   const summaryContainer = document.getElementById('sessionDetailSummary');
   summaryContainer.innerHTML = SENSORS_META.map(meta => {
     const values = session.readings.map(r => Number(r.sensors?.[meta.key] || 0));
@@ -766,7 +1132,7 @@ function viewSessionDetail(sessionId) {
     <tr class="hover:bg-slate-50">
       <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
       <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
-      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_01')}</td>
+      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_C3')}</td>
       <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl).toFixed(3)}</td>
@@ -1112,13 +1478,11 @@ async function handleHistoryUpload(event) {
   }
 }
 
-// Fetch Data dari Server
+// Fetch Data dari Server (dilewati jika sedang streaming langsung dari USB)
 async function fetchDashboardData() {
-  const base = getApiBase();
-  const liveBadge = document.getElementById('liveBadge');
-  const liveDot = document.getElementById('liveDot');
-  const liveText = document.getElementById('liveText');
+  if (usbSerial.connected) return;
 
+  const base = getApiBase();
   try {
     const [resLatest, resHistory] = await Promise.all([
       fetch(`${base}/api/cabin-nose/latest`),
@@ -1127,15 +1491,7 @@ async function fetchDashboardData() {
 
     if (resHistory.ok) {
       cachedHistory = await resHistory.json();
-      gasChart.data.labels = cachedHistory.map(d => new Date(d.timestamp).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      gasChart.data.datasets[0].data = cachedHistory.map(d => d.sensors.mq2_asap_ppm);
-      gasChart.data.datasets[1].data = cachedHistory.map(d => d.sensors.mq7_co_ppm);
-      gasChart.data.datasets[2].data = cachedHistory.map(d => d.sensors.mq135_voc_ppm);
-      gasChart.data.datasets[3].data = cachedHistory.map(d => d.sensors.mq3_alkohol_mgl * 100);
-      gasChart.data.datasets[4].data = cachedHistory.map(d => d.sensors.mq9_hidrokarbon_ppm);
-      gasChart.data.datasets[5].data = cachedHistory.map(d => d.sensors.mq4_metana_ppm);
-      gasChart.update('none');
-
+      refreshChartFromHistory(cachedHistory);
       updateLogsAndActivities(cachedHistory);
       captureReadingsIntoSession(cachedHistory);
     }
@@ -1143,19 +1499,12 @@ async function fetchDashboardData() {
     if (resLatest.ok) {
       const latest = await resLatest.json();
       updateDashboardUI(latest, cachedHistory);
-
-      liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-      liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-      liveText.textContent = 'Perangkat Terhubung';
+      setLiveConnectionBadge('server-ok');
     } else if (resLatest.status === 404) {
-      liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-      liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-      liveText.textContent = 'Siap Menerima Data';
+      setLiveConnectionBadge('ready');
     }
   } catch (err) {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
-    liveText.textContent = 'Koneksi Terputus';
+    setLiveConnectionBadge('offline');
   }
 }
 
@@ -1182,10 +1531,11 @@ function switchTab(tabName) {
 
 // Export Riwayat ke CSV
 function buildReadingsCsv(readings) {
-  const headers = ['Timestamp,Device,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
+  const headers = ['Timestamp,Device,Fase,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
   const rows = readings.map(r => [
     `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
-    `"${String(r.device ?? 'CABIN_NOSE_01').replace(/"/g, '""')}"`,
+    `"${String(r.device ?? 'CABIN_NOSE_C3').replace(/"/g, '""')}"`,
+    `"${String(r.fase ?? 'idle').replace(/"/g, '""')}"`,
     resolveReadingStatus(r),
     r.sensors.mq2_asap_ppm,
     r.sensors.mq3_alkohol_mgl,
@@ -1254,7 +1604,19 @@ async function resetData() {
   }
 }
 
+// Kaitkan otomatis tombol "Hubungkan USB" di HTML jika belum memiliki onclick
+function bindUsbButtonFallback() {
+  document.querySelectorAll('button').forEach(btn => {
+    const id = (btn.id || '').toLowerCase();
+    const txt = (btn.textContent || '').toLowerCase();
+    if ((id.includes('usb') || txt.includes('hubungkan usb')) && !btn.getAttribute('onclick')) {
+      btn.addEventListener('click', connectUSB);
+    }
+  });
+}
+
 // Inisialisasi Awal & Interval Polling 2 Detik
+bindUsbButtonFallback();
 renderSensorCards({});
 updateSessionUI();
 fetchSessions();
