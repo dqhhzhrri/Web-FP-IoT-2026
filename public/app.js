@@ -134,23 +134,18 @@ function hitungPPM(rsKOhm, r0KOhm, a, b) {
 }
 
 function updateUsbButtonUI() {
-  const buttons = Array.from(document.querySelectorAll('button')).filter(btn => {
-    const id = (btn.id || '').toLowerCase();
-    const txt = (btn.textContent || '').toLowerCase();
-    return id.includes('usb') || txt.includes('hubungkan usb') || txt.includes('usb terhubung');
-  });
+  const btn = document.getElementById('usbConnectBtn');
+  const btnText = document.getElementById('usbBtnText');
 
-  buttons.forEach(btn => {
+  if (btn && btnText) {
     if (usbSerial.connected) {
-      btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200', 'hover:bg-slate-50');
-      btn.classList.add('bg-emerald-600', 'text-white', 'border-emerald-600', 'hover:bg-emerald-700');
-      btn.innerHTML = '<span>● USB Terhubung</span>';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition';
+      btnText.textContent = 'USB Terhubung (Putus)';
     } else {
-      btn.classList.remove('bg-emerald-600', 'text-white', 'border-emerald-600', 'hover:bg-emerald-700');
-      btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200', 'hover:bg-slate-50');
-      btn.innerHTML = '<span>↥ Hubungkan USB</span>';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
+      btnText.textContent = 'Hubungkan USB';
     }
-  });
+  }
 }
 
 function setLiveConnectionBadge(mode) {
@@ -413,6 +408,7 @@ async function connectUSB() {
 }
 
 window.connectUSB = connectUSB;
+window.connectUSBSerial = connectUSB;
 window.hubungkanUSB = connectUSB;
 window.disconnectUSB = disconnectUSB;
 window.sendSerialCommand = sendSerialCommand;

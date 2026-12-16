@@ -133,12 +133,12 @@
       <div class="flex items-center gap-2 sm:gap-3">
         <!-- Tombol Hubungkan Kabel USB (Web Serial API untuk Laptop/PC) -->
         <button
-          id="usbConnectBtn"
-          type="button"
-          onclick="window.connectUSBSerial()"
-          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition"
-          title="Baca langsung data ESP32-C3 lewat kabel data USB"
-        >
+            id="usbConnectBtn"
+            type="button"
+            onclick="connectUSB()"
+            class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition"
+            title="Baca langsung data ESP32-C3 lewat kabel data USB"
+          >
           <svg class="w-3.5 h-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v14m0 0l-3-3m3 3l3-3M7 10V7a2 2 0 012-2h6a2 2 0 012 2v3M5 20h14" />
           </svg>
@@ -655,85 +655,6 @@
       });
     });
 
-    // 3. Pembaca Kabel Data USB Langsung (Web Serial API untuk ESP32-C3)
-    let usbPort = null;
-    let usbReader = null;
-    let isUsbConnected = false;
-
-    window.connectUSBSerial = async function () {
-      const btn = document.getElementById('usbConnectBtn');
-      const btnText = document.getElementById('usbBtnText');
-
-      if (!('serial' in navigator)) {
-        alert('Browser ini tidak mendukung Web Serial API. Gunakan Google Chrome atau Microsoft Edge versi terbaru di laptop/PC.');
-        return;
-      }
-
-      // Putus koneksi jika sudah terhubung
-      if (isUsbConnected && usbPort) {
-        isUsbConnected = false;
-        try {
-          if (usbReader) await usbReader.cancel();
-          await usbPort.close();
-        } catch (_) {}
-        usbPort = null;
-        if (btn && btnText) {
-          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
-          btnText.textContent = 'Hubungkan USB';
-        }
-        return;
-      }
-
-      try {
-        usbPort = await navigator.serial.requestPort();
-        await usbPort.open({ baudRate: 115200 });
-        isUsbConnected = true;
-
-        if (btn && btnText) {
-          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition';
-          btnText.textContent = 'USB Terhubung (Putus)';
-        }
-
-        const textDecoder = new TextDecoderStream();
-        usbPort.readable.pipeTo(textDecoder.writable);
-        usbReader = textDecoder.readable.getReader();
-
-        let buffer = '';
-        while (isUsbConnected) {
-          const { value, done } = await usbReader.read();
-          if (done) break;
-          if (value) {
-            buffer += value;
-            const lines = buffer.split(/\r?\n/);
-            buffer = lines.pop();
-
-            for (const line of lines) {
-              const jsonStart = line.indexOf('{');
-              if (jsonStart === -1) continue;
-
-              const jsonText = line.slice(jsonStart).trim();
-              try {
-                const payload = JSON.parse(jsonText);
-                await fetch('/api/cabin-nose', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify(payload)
-                });
-              } catch (err) {
-                console.warn('Baris JSON serial tidak valid:', jsonText);
-              }
-            }
-          }
-        }
-      } catch (err) {
-        isUsbConnected = false;
-        console.error('Gagal membaca USB Serial:', err);
-        if (btn && btnText) {
-          btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
-          btnText.textContent = 'Hubungkan USB';
-        }
-      }
-    };
   </script>
 </body>
 </html>
