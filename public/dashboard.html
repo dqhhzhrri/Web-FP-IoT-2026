@@ -541,6 +541,19 @@
 
           <div id="sessionDetailSummary" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 p-4 border-b border-slate-100 bg-slate-50/60"></div>
 
+          <div class="p-4 sm:p-5 border-b border-slate-100 bg-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h4 class="text-sm font-bold text-slate-800">Grafik Tren Sesi</h4>
+                <p class="text-xs text-slate-500">Pergerakan tiap sensor sepanjang sesi ini (nilai MQ-3 dikalikan 100 untuk skala grafik)</p>
+              </div>
+              <span id="sessionDetailChartInfo" class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg"></span>
+            </div>
+            <div class="relative h-64 sm:h-72 w-full">
+              <canvas id="sessionDetailChart"></canvas>
+            </div>
+          </div>
+
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>

@@ -79,6 +79,8 @@ const gasChart = new Chart(ctx, {
   }
 });
 
+let sessionDetailChart = null;
+
 function getApiBase() {
   return window.location.origin;
 }
@@ -777,13 +779,90 @@ function viewSessionDetail(sessionId) {
   }).join('');
 
   panel.classList.remove('hidden');
+  renderSessionDetailChart(session);
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function renderSessionDetailChart(session) {
+  const canvas = document.getElementById('sessionDetailChart');
+  if (!canvas || typeof Chart === 'undefined') return;
+
+  const info = document.getElementById('sessionDetailChartInfo');
+  const readingCount = session.readings.length;
+  if (info) {
+    info.textContent = `${readingCount} sampel • ${formatDuration(session.durationSec)}`;
+  }
+
+  const labels = session.readings.map((item, idx) => {
+    const time = formatTimeOnly(item.timestamp);
+    return readingCount > 40 ? time : `${time} (#${idx + 1})`;
+  });
+  const valuesOf = key => session.readings.map(item => Number(item.sensors?.[key] || 0));
+
+  if (sessionDetailChart) {
+    sessionDetailChart.destroy();
+    sessionDetailChart = null;
+  }
+
+  sessionDetailChart = new Chart(canvas.getContext('2d'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'MQ-2 (Asap/LPG)',    data: valuesOf('mq2_asap_ppm'),        borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
+        { label: 'MQ-7 (CO)',          data: valuesOf('mq7_co_ppm'),           borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
+        { label: 'MQ-135 (VOC)',       data: valuesOf('mq135_voc_ppm'),        borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5 },
+        { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4] },
+        { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 },
+        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4 }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'bottom',
+          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Plus Jakarta Sans' }, color: '#475569' }
+        },
+        tooltip: {
+          backgroundColor: '#ffffff',
+          titleColor: '#0f172a',
+          bodyColor: '#334155',
+          borderColor: '#e2e8f0',
+          borderWidth: 1,
+          padding: 12,
+          boxPadding: 5,
+          usePointStyle: true,
+          titleFont: { weight: 'bold', size: 12 },
+          bodyFont: { family: 'JetBrains Mono', size: 11 }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
+        },
+        y: {
+          beginAtZero: true,
+          border: { display: false },
+          grid: { color: '#f1f5f9' },
+          ticks: { color: '#94a3b8', font: { size: 11 } }
+        }
+      }
+    }
+  });
 }
 
 function closeSessionDetail() {
   selectedSessionId = null;
   const panel = document.getElementById('sessionDetailPanel');
   if (panel) panel.classList.add('hidden');
+  if (sessionDetailChart) {
+    sessionDetailChart.destroy();
+    sessionDetailChart = null;
+  }
   renderSessionsTable();
 }
 
