@@ -1,28 +1,28 @@
-// Definisi Metadata 6 Sensor MQ
+// Definisi Metadata 6 Sensor MQ (disesuaikan dengan urutan pin & RL_K pada firmware Cabin-Nose v4)
 const SENSORS_META = [
-  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350, warn: 150,  danger: 300,  dec: 1, color: '#f97316' },
-  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, warn: 0.05, danger: 0.25, dec: 3, color: '#8b5cf6' },
-  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500, warn: 200,  danger: 400,  dec: 1, color: '#06b6d4' },
-  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,  warn: 15,   danger: 35,   dec: 1, color: '#ef4444' },
-  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350, warn: 200,  danger: 300,  dec: 1, color: '#eab308' },
-  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350, warn: 200,  danger: 300,  dec: 1, color: '#10b981' }
+  { key: 'mq2_asap_ppm',        code: 'MQ-2',   slot: 'S1 • ADS1 A0 (RL 10k)',  name: 'Asap, LPG & Propana',   unit: 'PPM',  max: 350,  warn: 150,  danger: 300,  dec: 1, color: '#f97316' },
+  { key: 'mq3_alkohol_mgl',     code: 'MQ-3',   slot: 'S6 • ADS2 A1 (RL 10k)',  name: 'Uap Alkohol / Etanol',  unit: 'mg/L', max: 0.35, warn: 0.05, danger: 0.25, dec: 3, color: '#8b5cf6' },
+  { key: 'mq135_voc_ppm',       code: 'MQ-135', slot: 'S3 • ADS1 A2 (RL 20k)',  name: 'VOC, Benzena & Amonia', unit: 'PPM',  max: 500,  warn: 200,  danger: 400,  dec: 1, color: '#06b6d4' },
+  { key: 'mq7_co_ppm',          code: 'MQ-7',   slot: 'S5 • ADS2 A0 (RL 10k)',  name: 'Karbon Monoksida (CO)', unit: 'PPM',  max: 50,   warn: 15,   danger: 35,   dec: 1, color: '#ef4444' },
+  { key: 'mq9_hidrokarbon_ppm', code: 'MQ-9',   slot: 'S2 • ADS1 A1 (RL 200k)', name: 'Gas Hidrokarbon',       unit: 'PPM',  max: 350,  warn: 200,  danger: 300,  dec: 1, color: '#eab308' },
+  { key: 'mq4_metana_ppm',      code: 'MQ-4',   slot: 'S4 • ADS1 A3 (RL 10k)',  name: 'Gas Metana (CH4)',      unit: 'PPM',  max: 350,  warn: 200,  danger: 300,  dec: 1, color: '#10b981' }
 ];
 
-// Nilai kalibrasi R0 (kOhm) untuk konversi Rs dari firmware PlatformIO
+// Nilai kalibrasi R0 (kOhm) untuk konversi Rs (kolom 10..15) ke PPM / mg/L
 const R0_CALIBRATION = {
   mq2: 10.0,
-  mq3: 15.0,
-  mq135: 12.0,
-  mq7: 8.0,
   mq9: 9.0,
-  mq4: 11.0
+  mq135: 12.0,
+  mq4: 11.0,
+  mq7: 8.0,
+  mq3: 15.0
 };
 
 // Durasi protokol pengujian per sesi (detik)
 const PROTOCOL_DURATIONS = {
-  baseline: 60,   // Fase 1: 1 menit
-  paparan: 60,    // Fase 2: 1 menit
-  recovery: 240   // Fase 3: 4 menit (rentang 3–5 menit)
+  baseline: 60,   // Fase 1: 1 menit (perintah 'b')
+  paparan: 60,    // Fase 2: 1 menit (perintah 'p')
+  recovery: 240   // Fase 3: 4 menit (perintah 'r', rentang 3–5 menit)
 };
 
 const SESSIONS_STORAGE_KEY = 'cabin_nose_sessions_v1';
@@ -41,6 +41,8 @@ const usbSerial = {
   keepReading: false,
   lastServerSyncMs: 0,
   sensorNanWarning: false,
+  espSesi: 0,
+  pompaOn: false,
   phase: 'idle',
   phaseRemainingSec: 0
 };
@@ -124,7 +126,7 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-// ==================== KONEKSI WEB SERIAL (ESP32-C3 SUPER MINI) ====================
+// ==================== KONEKSI WEB SERIAL (CABIN-NOSE V4 / ESP32-C3) ====================
 function hitungPPM(rsKOhm, r0KOhm, a, b) {
   if (!Number.isFinite(rsKOhm) || rsKOhm <= 0) return 0;
   const ratio = Math.max(0.0001, rsKOhm / r0KOhm);
@@ -160,11 +162,11 @@ function setLiveConnectionBadge(mode) {
   if (mode === 'usb-ok') {
     liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
     liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
-    liveText.textContent = 'USB ESP32-C3 Aktif';
+    liveText.textContent = `USB Cabin-Nose v4 Aktif${usbSerial.pompaOn ? ' • Pompa ON' : ''}`;
   } else if (mode === 'usb-nan') {
     liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
     liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
-    liveText.textContent = 'USB Terhubung (Sensor NaN - Cek 5V)';
+    liveText.textContent = 'USB Aktif (ADS Belum Kebaca - Cek 5V J1)';
   } else if (mode === 'server-ok') {
     liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
     liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
@@ -196,9 +198,11 @@ function applyIncomingReading(readingObj) {
   const statusKey = resolveReadingStatus(readingObj);
   const normalized = {
     timestamp: readingObj.timestamp || new Date().toISOString(),
-    device: readingObj.device || 'CABIN_NOSE_C3',
+    device: readingObj.device || 'CABIN_NOSE_V4',
     status: statusKey,
+    sesi: readingObj.sesi ?? usbSerial.espSesi,
     fase: readingObj.fase || usbSerial.phase,
+    pompa: readingObj.pompa ?? (usbSerial.pompaOn ? 1 : 0),
     sensors: {
       mq2_asap_ppm: Number(readingObj.sensors.mq2_asap_ppm || 0),
       mq3_alkohol_mgl: Number(readingObj.sensors.mq3_alkohol_mgl || 0),
@@ -219,7 +223,7 @@ function applyIncomingReading(readingObj) {
   updateLogsAndActivities(cachedHistory);
   captureReadingsIntoSession([normalized]);
 
-  // Sinkronkan ke API Vercel setiap 2 detik agar riwayat cloud tetap terisi
+  // Sinkronkan ke API Vercel setiap 2 detik
   const now = Date.now();
   if (now - usbSerial.lastServerSyncMs >= 2000) {
     usbSerial.lastServerSyncMs = now;
@@ -229,7 +233,9 @@ function applyIncomingReading(readingObj) {
       body: JSON.stringify({
         device: normalized.device,
         status: normalized.status,
+        sesi: normalized.sesi,
         fase: normalized.fase,
+        pompa: normalized.pompa,
         ...normalized.sensors
       })
     }).catch(() => {});
@@ -238,33 +244,41 @@ function applyIncomingReading(readingObj) {
 
 function handleSerialLine(rawLine) {
   const line = rawLine.trim();
-  if (!line || line.startsWith('#') || line.startsWith('millis,')) return;
+  if (!line || line.startsWith('millis,')) return;
 
-  // Format 1: JSON dari firmware lama
-  if (line.startsWith('Mengirim:') || line.startsWith('{')) {
-    try {
-      const jsonStr = line.startsWith('Mengirim:') ? line.replace('Mengirim:', '').trim() : line;
-      const data = JSON.parse(jsonStr);
-      const sensors = data.sensors || data;
+  // Tangani baris komentar (#) dari firmware Cabin-Nose v4
+  if (line.startsWith('#')) {
+    console.log('[ESP32]', line);
+    if (line.includes('ADS tidak terdeteksi') || line.includes('ADS belum kebaca') || line.includes('ADS putus')) {
+      usbSerial.sensorNanWarning = true;
+      setLiveConnectionBadge('usb-nan');
+    } else if (line.includes('tersambung')) {
       usbSerial.sensorNanWarning = false;
       setLiveConnectionBadge('usb-ok');
-      applyIncomingReading({
-        timestamp: new Date().toISOString(),
-        device: data.device || 'CABIN_NOSE_C3',
-        status: data.status,
-        sensors
-      });
-    } catch (_) {}
+    } else if (line.includes('Pompa ON')) {
+      usbSerial.pompaOn = true;
+      if (!usbSerial.sensorNanWarning) setLiveConnectionBadge('usb-ok');
+    } else if (line.includes('Pompa OFF')) {
+      usbSerial.pompaOn = false;
+      if (!usbSerial.sensorNanWarning) setLiveConnectionBadge('usb-ok');
+    }
     return;
   }
 
-  // Format 2: CSV 16 kolom dari firmware PlatformIO Arra
-  // millis,sesi,fase,pompa,mq2,mq9,mq135,mq4,mq7,mq3,rs_mq2,rs_mq9,rs_mq135,rs_mq4,rs_mq7,rs_mq3
+  // Format CSV 16 kolom dari firmware Cabin-Nose v4:
+  // 0:millis, 1:sesi, 2:fase, 3:pompa,
+  // 4:mq2(V), 5:mq9(V), 6:mq135(V), 7:mq4(V), 8:mq7(V), 9:mq3(V),
+  // 10:rs_mq2, 11:rs_mq9, 12:rs_mq135, 13:rs_mq4, 14:rs_mq7, 15:rs_mq3
   const cols = line.split(',');
   if (cols.length !== 16) return;
 
+  usbSerial.espSesi = Number(cols[1]) || 0;
+  usbSerial.pompaOn = Number(cols[3]) === 1;
+
   const rsVals = cols.slice(10, 16).map(Number);
-  if (rsVals.some(v => Number.isNaN(v))) {
+
+  // Jika seluruh 6 sensor NaN, berarti ADS1115 belum mendapat daya 5V
+  if (rsVals.every(v => Number.isNaN(v))) {
     if (!usbSerial.sensorNanWarning) {
       usbSerial.sensorNanWarning = true;
       setLiveConnectionBadge('usb-nan');
@@ -284,8 +298,10 @@ function handleSerialLine(rawLine) {
 
   applyIncomingReading({
     timestamp: new Date().toISOString(),
-    device: 'CABIN_NOSE_C3',
+    device: 'CABIN_NOSE_V4',
+    sesi: usbSerial.espSesi,
     fase: usbSerial.phase !== 'idle' ? usbSerial.phase : (cols[2] || 'idle'),
+    pompa: usbSerial.pompaOn ? 1 : 0,
     sensors: {
       mq2_asap_ppm: Number(mq2_ppm.toFixed(2)),
       mq3_alkohol_mgl: Number(mq3_mgl.toFixed(3)),
@@ -375,7 +391,7 @@ async function connectUSB() {
     const port = await navigator.serial.requestPort();
     await port.open({ baudRate: 115200 });
 
-    // Wajib untuk ESP32-C3 Super Mini (Native USB CDC) agar stream serial mulai mengalir
+    // Aktifkan sinyal DTR wajib untuk ESP32-C3 Super Mini (Native USB CDC)
     try {
       await port.setSignals({ dataTerminalReady: true, requestToSend: false });
     } catch (_) {}
@@ -388,6 +404,7 @@ async function connectUSB() {
     updateUsbButtonUI();
     setLiveConnectionBadge('usb-ok');
     readSerialLoop();
+    sendSerialCommand('help');
   } catch (err) {
     if (err.name !== 'NotFoundError') {
       alert('Gagal menghubungkan USB ESP32-C3: ' + err.message);
@@ -395,7 +412,6 @@ async function connectUSB() {
   }
 }
 
-// Alias global agar kompatibel dengan berbagai nama onclick di HTML
 window.connectUSB = connectUSB;
 window.hubungkanUSB = connectUSB;
 window.disconnectUSB = disconnectUSB;
@@ -487,7 +503,7 @@ function formatTimeOnly(isoString) {
 }
 
 function makeReadingKey(reading) {
-  return `${reading.timestamp}|${reading.device || 'CABIN_NOSE_01'}`;
+  return `${reading.timestamp}|${reading.device || 'CABIN_NOSE_V4'}`;
 }
 
 function getActiveSessionElapsedSeconds() {
@@ -539,7 +555,6 @@ function refreshChartFromHistory(historyList) {
   gasChart.update('none');
 }
 
-// Render Kartu Sensor ke Container
 function renderSensorCards(sensorsData = {}) {
   const filterText = (document.getElementById('searchInput')?.value || '').toLowerCase();
   const html = SENSORS_META.filter(m =>
@@ -592,7 +607,7 @@ function filterSensors() {
   renderSensorCards(latest);
 }
 
-// Sinkronisasi transisi fase otomatis (Baseline 60s -> Paparan 60s -> Recovery 240s)
+// Transisi fase otomatis sesuai perintah firmware Cabin-Nose v4 ('on' + 'b' -> 'p' -> 'r' -> 'i' + 'off')
 function advanceProtocolPhaseIfNeeded(elapsedSec) {
   if (!usbSerial.connected || activeSession.state !== 'recording') return;
 
@@ -627,7 +642,6 @@ function advanceProtocolPhaseIfNeeded(elapsedSec) {
   }
 }
 
-// Update Tampilan Kontrol Sesi & KPI Kartu 1
 function updateSessionUI() {
   const elapsedSec = getActiveSessionElapsedSeconds();
   advanceProtocolPhaseIfNeeded(elapsedSec);
@@ -745,7 +759,7 @@ function captureReadingsIntoSession(historyList) {
       activeSession.capturedKeys.add(key);
       activeSession.readings.push({
         timestamp: item.timestamp,
-        device: item.device || 'CABIN_NOSE_C3',
+        device: item.device || 'CABIN_NOSE_V4',
         status: item.status,
         fase: item.fase || usbSerial.phase,
         sensors: { ...item.sensors }
@@ -775,7 +789,7 @@ function startSession() {
       activeSession.capturedKeys.add(initialKey);
       activeSession.readings.push({
         timestamp: latestReadingCache.timestamp,
-        device: latestReadingCache.device || 'CABIN_NOSE_C3',
+        device: latestReadingCache.device || 'CABIN_NOSE_V4',
         status: latestReadingCache.status,
         fase: 'baseline',
         sensors: { ...latestReadingCache.sensors }
@@ -843,7 +857,6 @@ async function stopSession() {
   }
   stopSessionTimer();
 
-  // Kembalikan ESP32-C3 ke posisi idle & matikan pompa saat sesi selesai
   if (usbSerial.connected) {
     usbSerial.phase = 'idle';
     usbSerial.phaseRemainingSec = 0;
@@ -877,7 +890,7 @@ async function stopSession() {
   const sessionPayload = {
     id: `ses_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
     name: customName || defaultName,
-    device: readingsToSave[readingsToSave.length - 1].device || 'CABIN_NOSE_C3',
+    device: readingsToSave[readingsToSave.length - 1].device || 'CABIN_NOSE_V4',
     source: 'recorded',
     startedAt,
     endedAt,
@@ -891,7 +904,6 @@ async function stopSession() {
   viewSessionDetail(saved.id);
 }
 
-// Update Tampilan KPI
 function updateDashboardUI(latest, history) {
   const s = latest.sensors;
   latestReadingCache = latest;
@@ -954,7 +966,6 @@ function updateDashboardUI(latest, history) {
   renderSensorCards(s);
 }
 
-// Render Recent Activities & Tabel Logs
 function updateLogsAndActivities(history) {
   const reversed = [...history].reverse();
 
@@ -1066,7 +1077,7 @@ function renderSessionsTable() {
       <tr class="${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50'} transition">
         <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(session.name)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${sourceBadge}</td>
-        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_C3')}</td>
+        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_V4')}</td>
         <td class="py-3 px-4 mono text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(session.startedAt))}</td>
         <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${formatDuration(session.durationSec)}</td>
         <td class="py-3 px-4 mono font-semibold text-slate-700 whitespace-nowrap">${session.readings.length} sampel</td>
@@ -1101,7 +1112,7 @@ function viewSessionDetail(sessionId) {
   }
 
   document.getElementById('sessionDetailMeta').textContent =
-    `${session.device || 'CABIN_NOSE_C3'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
+    `${session.device || 'CABIN_NOSE_V4'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
 
   const summaryContainer = document.getElementById('sessionDetailSummary');
   summaryContainer.innerHTML = SENSORS_META.map(meta => {
@@ -1132,7 +1143,7 @@ function viewSessionDetail(sessionId) {
     <tr class="hover:bg-slate-50">
       <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
       <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
-      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_C3')}</td>
+      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
       <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm).toFixed(1)}</td>
       <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl).toFixed(3)}</td>
@@ -1320,7 +1331,7 @@ function parseCsvToReadings(csvText) {
     .replace(/^\uFEFF/, '')
     .split(/\r?\n/)
     .map(line => line.trim())
-    .filter(Boolean);
+    .filter(line => line && !line.startsWith('#'));
 
   if (rawLines.length < 2) {
     throw new Error('File CSV harus berisi header dan minimal 1 baris data.');
@@ -1478,7 +1489,6 @@ async function handleHistoryUpload(event) {
   }
 }
 
-// Fetch Data dari Server (dilewati jika sedang streaming langsung dari USB)
 async function fetchDashboardData() {
   if (usbSerial.connected) return;
 
@@ -1508,7 +1518,6 @@ async function fetchDashboardData() {
   }
 }
 
-// Navigasi Tab Sidebar
 function switchTab(tabName) {
   const tabs = ['overview', 'sensors', 'logs'];
   const titles = {
@@ -1529,12 +1538,11 @@ function switchTab(tabName) {
   document.getElementById('pageTitle').textContent = titles[tabName];
 }
 
-// Export Riwayat ke CSV
 function buildReadingsCsv(readings) {
   const headers = ['Timestamp,Device,Fase,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
   const rows = readings.map(r => [
     `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
-    `"${String(r.device ?? 'CABIN_NOSE_C3').replace(/"/g, '""')}"`,
+    `"${String(r.device ?? 'CABIN_NOSE_V4').replace(/"/g, '""')}"`,
     `"${String(r.fase ?? 'idle').replace(/"/g, '""')}"`,
     resolveReadingStatus(r),
     r.sensors.mq2_asap_ppm,
@@ -1593,7 +1601,6 @@ function exportSelectedSessionCSV() {
   exportSessionCSV(selectedSessionId);
 }
 
-// Reset Data di Server
 async function resetData() {
   const base = getApiBase();
   try {
@@ -1604,7 +1611,6 @@ async function resetData() {
   }
 }
 
-// Kaitkan otomatis tombol "Hubungkan USB" di HTML jika belum memiliki onclick
 function bindUsbButtonFallback() {
   document.querySelectorAll('button').forEach(btn => {
     const id = (btn.id || '').toLowerCase();
@@ -1615,7 +1621,6 @@ function bindUsbButtonFallback() {
   });
 }
 
-// Inisialisasi Awal & Interval Polling 2 Detik
 bindUsbButtonFallback();
 renderSensorCards({});
 updateSessionUI();
