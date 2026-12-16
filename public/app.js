@@ -71,10 +71,11 @@ const gasChart = new Chart(ctx, {
       { label: 'MQ-135 (VOC)',       data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5 },
       { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4] },
       { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 },
-      { label: 'MQ-4 (Metana)',      data: [], borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 }
+      { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4 }
     ]
   },
   options: {
+    animation: false,
     responsive: true,
     maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
@@ -93,7 +94,17 @@ const gasChart = new Chart(ctx, {
         boxPadding: 5,
         usePointStyle: true,
         titleFont: { weight: 'bold', size: 12 },
-        bodyFont: { family: 'JetBrains Mono', size: 11 }
+        bodyFont: { family: 'JetBrains Mono', size: 11 },
+        callbacks: {
+          label: function (ctx) {
+            const label = ctx.dataset.label || '';
+            const val = Number(ctx.parsed.y || 0);
+            if (label.includes('MQ-3')) {
+              return ` MQ-3 (Alkohol): ${(val / 100).toFixed(3)} mg/L`;
+            }
+            return ` ${label}: ${val.toFixed(1)} PPM`;
+          }
+        }
       }
     },
     scales: {
