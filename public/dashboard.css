@@ -1,0 +1,541 @@
+/* Hallmark · shape: app screen · theme: Ink (hybrid CabinNose blue) · genre: editorial · v2.0.0
+ * critique: flat light paper, crisp 1px rules and Epilogue + IBM Plex Mono keep the Ink structure while restoring CabinNose blue brand familiarity
+ * waive ink-second-colour · CabinNose blue brand accent plus emerald/amber/crimson hazard tokens · aligns with landing page and 3-level gas safety */
+
+:root {
+  --color-paper: oklch(99.2% 0.005 255);
+  --color-paper-2: oklch(96.8% 0.007 255);
+  --color-paper-3: oklch(93.8% 0.009 255);
+  --color-ink: oklch(20% 0.025 260);
+  --color-ink-2: oklch(30% 0.022 260);
+  --color-muted: oklch(46% 0.018 255);
+  --color-rule: oklch(89% 0.01 255);
+  --color-rule-2: oklch(93.5% 0.007 255);
+
+  --color-accent: oklch(54.6% 0.215 262.8);
+  --color-accent-hover: oklch(48.8% 0.217 264.4);
+  --color-accent-ink: oklch(99.2% 0.005 255);
+  --color-accent-soft: oklch(94.5% 0.03 255);
+  --color-accent-soft-ink: oklch(36% 0.14 262);
+  --color-focus: oklch(54.6% 0.215 262.8);
+
+  --color-ok: oklch(52% 0.145 158);
+  --color-ok-soft: oklch(94.5% 0.045 158);
+  --color-ok-soft-ink: oklch(30% 0.085 158);
+  --color-warn: oklch(58% 0.145 72);
+  --color-warn-soft: oklch(95% 0.055 84);
+  --color-warn-soft-ink: oklch(34% 0.09 65);
+  --color-danger: oklch(52% 0.19 25);
+  --color-danger-soft: oklch(94% 0.045 22);
+  --color-danger-soft-ink: oklch(35% 0.14 24);
+
+  --font-display: "Epilogue", ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-display);
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-float: 0 20px 40px oklch(20% 0 0 / 0.16);
+  --dur-micro: 120ms;
+  --dur-short: 180ms;
+}
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--color-paper);
+  color: var(--color-ink-2);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.ink-title {
+  color: var(--color-ink);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.ink-muted {
+  color: var(--color-muted);
+}
+
+.ink-link {
+  color: var(--color-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--color-rule);
+  text-underline-offset: 3px;
+  transition: color var(--dur-micro), text-decoration-color var(--dur-micro);
+}
+
+.ink-link:hover {
+  color: var(--color-accent);
+  text-decoration-color: var(--color-accent);
+}
+
+::selection {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-soft-ink);
+}
+
+input {
+  caret-color: var(--color-accent);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+input[type="checkbox"] {
+  accent-color: var(--color-accent);
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-paper-2);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-rule);
+  border-radius: var(--radius-pill);
+}
+
+/* Surfaces */
+.ink-topbar {
+  background-color: var(--color-paper);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.ink-bottomnav {
+  background-color: var(--color-paper);
+  border-top: var(--rule-hair) solid var(--color-rule);
+}
+
+.ink-well {
+  background-color: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.ink-panel {
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-card);
+}
+
+.ink-panel-head {
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.ink-panel-foot {
+  border-top: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.ink-band {
+  border-top: var(--rule-hair) solid var(--color-ink);
+  padding-top: 16px;
+}
+
+.ink-float {
+  background-color: var(--color-paper);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-float);
+}
+
+/* Brand & Avatar */
+.ink-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-control);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ink-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Tabs */
+.ink-tabs {
+  background-color: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  padding: 4px;
+}
+
+.ink-tab {
+  border-radius: 7px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-muted);
+  background-color: transparent;
+  transition: color var(--dur-micro), background-color var(--dur-micro);
+}
+
+.ink-tab:hover {
+  color: var(--color-ink);
+}
+
+.ink-tab:active {
+  background-color: var(--color-paper-3);
+}
+
+.ink-tab--active {
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ink-tab--active:hover,
+.ink-tab--active:active {
+  background-color: var(--color-accent-hover);
+  color: var(--color-accent-ink);
+}
+
+.ink-mnav-btn {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 600;
+  transition: color var(--dur-micro);
+}
+
+.ink-mnav-btn--active {
+  color: var(--color-accent);
+  font-weight: 700;
+}
+
+/* Controls & Inputs */
+.ink-btn {
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  background-color: var(--color-paper-2);
+  color: var(--color-ink);
+  font-weight: 600;
+  transition: background-color var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro);
+}
+
+.ink-btn:hover:not(:disabled) {
+  background-color: var(--color-paper-3);
+  border-color: var(--color-ink);
+}
+
+.ink-btn:active:not(:disabled) {
+  background-color: var(--color-rule-2);
+}
+
+.ink-btn:disabled {
+  background-color: var(--color-paper-3);
+  color: var(--color-muted);
+  border-color: var(--color-rule);
+  cursor: not-allowed;
+}
+
+.ink-btn--primary {
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+
+.ink-btn--primary:hover:not(:disabled) {
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-ink);
+}
+
+.ink-btn--ok {
+  border-color: var(--color-ok);
+  color: var(--color-ok-soft-ink);
+}
+
+.ink-btn--danger {
+  color: var(--color-danger-soft-ink);
+}
+
+.ink-btn--danger:hover:not(:disabled) {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-soft);
+}
+
+.ink-input {
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  transition: border-color var(--dur-micro);
+}
+
+.ink-input:focus {
+  border-color: var(--color-ink);
+}
+
+.ink-preset-group {
+  background-color: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
+  border-radius: var(--radius-control);
+  padding: 4px;
+}
+
+.ink-preset-btn {
+  border-radius: 7px;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-muted);
+  transition: background-color var(--dur-micro), color var(--dur-micro);
+}
+
+.ink-preset-btn:hover {
+  color: var(--color-ink);
+}
+
+.ink-preset-btn:active {
+  background-color: var(--color-paper-3);
+}
+
+.ink-preset-btn--active {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-ink);
+}
+
+.ink-preset-btn--active:hover {
+  color: var(--color-ink);
+}
+
+/* Tags / State Pills */
+.ink-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--color-paper-3);
+  color: var(--color-ink-2);
+}
+
+.ink-tag--ok {
+  background-color: var(--color-ok-soft);
+  color: var(--color-ok-soft-ink);
+}
+
+.ink-tag--warn {
+  background-color: var(--color-warn-soft);
+  color: var(--color-warn-soft-ink);
+}
+
+.ink-tag--danger {
+  background-color: var(--color-danger-soft);
+  color: var(--color-danger-soft-ink);
+}
+
+.ink-tag--neutral {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 var(--rule-hair) var(--color-rule);
+  color: var(--color-muted);
+}
+
+.ink-tag--on {
+  background-color: var(--color-ink);
+  color: var(--color-paper);
+}
+
+/* Status Values */
+.ink-status-hero {
+  font-size: clamp(1.75rem, 4vw, 2.5rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.ink-status-val--idle {
+  color: var(--color-ink);
+}
+
+.ink-status-val--ok {
+  color: var(--color-ok);
+}
+
+.ink-status-val--warn {
+  color: var(--color-warn);
+}
+
+.ink-status-val--danger {
+  color: var(--color-danger);
+}
+
+/* 6-Sensor Ruled Strip (flat, no nested cards) */
+.ink-sensor-strip {
+  border-top: var(--rule-hair) solid var(--color-rule);
+  border-left: var(--rule-hair) solid var(--color-rule);
+}
+
+.ink-sensor-cell {
+  background-color: var(--color-paper);
+  border-right: var(--rule-hair) solid var(--color-rule);
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+  padding: 8px 12px;
+}
+
+.ink-sensor-cell--warn {
+  background-color: var(--color-warn-soft);
+  box-shadow: inset 3px 0 0 var(--color-warn);
+}
+
+.ink-sensor-cell--danger {
+  background-color: var(--color-danger-soft);
+  box-shadow: inset 3px 0 0 var(--color-danger);
+}
+
+/* Custom Chart Legend (explicit spacing between swatch & label) */
+.ink-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding-top: 12px;
+  border-top: var(--rule-hair) solid var(--color-rule-2);
+}
+
+.ink-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-ink-2);
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+  transition: color var(--dur-micro);
+}
+
+.ink-legend-item:hover {
+  color: var(--color-ink);
+}
+
+.ink-legend-item--hidden {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+
+.ink-legend-swatch {
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+/* Threshold Bars (no width animation) */
+.ink-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-paper-3);
+  overflow: hidden;
+}
+
+.ink-bar-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background-color: var(--color-ok);
+}
+
+.ink-bar-fill--warn {
+  background-color: var(--color-warn);
+}
+
+.ink-bar-fill--danger {
+  background-color: var(--color-danger);
+}
+
+/* Ruled Tables */
+.ink-ruled-table {
+  width: 100%;
+  text-align: left;
+  border-collapse: collapse;
+  font-size: 12px;
+  border-top: var(--rule-hair) solid var(--color-ink);
+}
+
+.ink-ruled-table thead th {
+  background-color: var(--color-paper-2);
+  color: var(--color-muted);
+  font-weight: 600;
+  border-bottom: var(--rule-hair) solid var(--color-rule);
+}
+
+.ink-ruled-table tbody tr {
+  border-bottom: var(--rule-hair) solid var(--color-rule-2);
+  transition: background-color var(--dur-micro);
+}
+
+.ink-ruled-table tbody tr:hover {
+  background-color: var(--color-paper-2);
+}
+
+.ink-row--selected {
+  background-color: var(--color-accent-soft);
+}
+
+.ink-summary-row {
+  transition: background-color var(--dur-micro);
+}
+
+.ink-summary-row:hover {
+  background-color: var(--color-paper-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
