@@ -112,10 +112,7 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Epilogue' }, color: '#5c5c5c' }
-        },
+        legend: { display: false },
         tooltip: {
           backgroundColor: '#fcfcfa',
           titleColor: '#1a1a1a',
@@ -135,26 +132,57 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
+          ticks: { color: '#5c5c5c', font: { size: 11, family: 'IBM Plex Mono' }, maxTicksLimit: 8 }
         },
         y: {
           beginAtZero: false,
           grace: '12%',
           border: { display: false },
-          grid: { color: '#f1f5f9' },
-          ticks: { color: '#94a3b8', font: { size: 11 } },
-          title: { display: true, text: 'PPM (5 sensor)', color: '#94a3b8', font: { size: 10 } }
+          grid: { color: '#e8e8e4' },
+          ticks: { color: '#5c5c5c', font: { size: 11, family: 'IBM Plex Mono' } },
+          title: { display: true, text: 'PPM (5 sensor)', color: '#5c5c5c', font: { size: 10, family: 'Epilogue' } }
         },
         y1: {
           beginAtZero: true,
           position: 'right',
           border: { display: false },
           grid: { drawOnChartArea: false },
-          ticks: { color: '#10b981', font: { size: 11 } },
-          title: { display: true, text: 'MQ-135 PPM', color: '#10b981', font: { size: 10 } }
+          ticks: { color: '#0d7c75', font: { size: 11, family: 'IBM Plex Mono' } },
+          title: { display: true, text: 'MQ-135 PPM', color: '#0d7c75', font: { size: 10, family: 'Epilogue' } }
         }
       }
     }
+  });
+  renderChartLegend(gasChart, 'gasTrendLegend');
+}
+
+function renderChartLegend(chart, containerId) {
+  const container = document.getElementById(containerId);
+  if (!chart || !container) return;
+
+  container.innerHTML = chart.data.datasets.map((ds, idx) => {
+    const visible = chart.isDatasetVisible(idx);
+    return `
+      <button
+        type="button"
+        data-legend-idx="${idx}"
+        aria-pressed="${visible}"
+        class="ink-legend-item ${visible ? '' : 'ink-legend-item--hidden'}"
+      >
+        <span class="ink-legend-swatch" style="background-color:${ds.borderColor}"></span>
+        <span>${escapeHtml(ds.label)}</span>
+      </button>
+    `;
+  }).join('');
+
+  container.querySelectorAll('button[data-legend-idx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.legendIdx);
+      const nextVisible = !chart.isDatasetVisible(idx);
+      chart.setDatasetVisibility(idx, nextVisible);
+      chart.update();
+      renderChartLegend(chart, containerId);
+    });
   });
 }
 
@@ -493,7 +521,7 @@ window.sendSerialCommand = sendSerialCommand;
 const STATUS_META = {
   AMAN: {
     label: 'AMAN',
-    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--ok',
+    valueClass: 'ink-status-hero ink-status-val--ok',
     pillClass: 'ink-tag ink-tag--ok max-w-full truncate',
     pillText: 'Udara kabin bersih',
     arrowClass: 'text-xs font-bold ink-status-val--ok shrink-0',
@@ -502,7 +530,7 @@ const STATUS_META = {
   },
   WASPADA: {
     label: 'WASPADA',
-    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--warn',
+    valueClass: 'ink-status-hero ink-status-val--warn',
     pillClass: 'ink-tag ink-tag--warn max-w-full truncate',
     pillText: 'Kualitas udara menurun',
     arrowClass: 'text-xs font-bold ink-status-val--warn shrink-0',
@@ -511,7 +539,7 @@ const STATUS_META = {
   },
   BAHAYA: {
     label: 'BAHAYA',
-    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--danger',
+    valueClass: 'ink-status-hero ink-status-val--danger',
     pillClass: 'ink-tag ink-tag--danger max-w-full truncate',
     pillText: 'Gas berbahaya terdeteksi!',
     arrowClass: 'text-xs font-bold ink-status-val--danger shrink-0',
@@ -657,17 +685,17 @@ function renderSensorCards(sensorsData = {}) {
   if (overviewEl) {
     overviewEl.innerHTML = SENSORS_META.map(m => {
       const val = Number(sensorsData[m.key] || 0);
-      let chipClass = 'ink-sensor-chip';
+      let cellClass = 'ink-sensor-cell';
       let stateTag = '<span class="text-[10px] font-semibold ink-status-val--ok">Aman</span>';
       if (val >= m.danger) {
-        chipClass = 'ink-sensor-chip ink-sensor-chip--danger';
+        cellClass = 'ink-sensor-cell ink-sensor-cell--danger';
         stateTag = '<span class="text-[10px] font-bold ink-status-val--danger">Bahaya</span>';
       } else if (val >= m.warn) {
-        chipClass = 'ink-sensor-chip ink-sensor-chip--warn';
+        cellClass = 'ink-sensor-cell ink-sensor-cell--warn';
         stateTag = '<span class="text-[10px] font-bold ink-status-val--warn">Waspada</span>';
       }
       return `
-        <div class="${chipClass}">
+        <div class="${cellClass}">
           <div class="flex items-center justify-between gap-1">
             <span class="text-[11px] font-semibold ink-muted mono">${m.code}</span>
             ${stateTag}
@@ -1601,10 +1629,7 @@ function renderSessionDetailChart(session) {
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
       plugins: {
-        legend: {
-          position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Epilogue' }, color: '#5c5c5c' }
-        },
+        legend: { display: false },
         tooltip: {
           backgroundColor: '#fcfcfa',
           titleColor: '#1a1a1a',
@@ -1624,27 +1649,28 @@ function renderSessionDetailChart(session) {
       scales: {
         x: {
           grid: { display: false },
-          ticks: { color: '#94a3b8', font: { size: 11 }, maxTicksLimit: 8 }
+          ticks: { color: '#5c5c5c', font: { size: 11, family: 'IBM Plex Mono' }, maxTicksLimit: 8 }
         },
         y: {
           beginAtZero: false,
           grace: '12%',
           border: { display: false },
-          grid: { color: '#f1f5f9' },
-          ticks: { color: '#94a3b8', font: { size: 11 } },
-          title: { display: true, text: 'PPM (5 sensor)', color: '#94a3b8', font: { size: 10 } }
+          grid: { color: '#e8e8e4' },
+          ticks: { color: '#5c5c5c', font: { size: 11, family: 'IBM Plex Mono' } },
+          title: { display: true, text: 'PPM (5 sensor)', color: '#5c5c5c', font: { size: 10, family: 'Epilogue' } }
         },
         y1: {
           beginAtZero: true,
           position: 'right',
           border: { display: false },
           grid: { drawOnChartArea: false },
-          ticks: { color: '#10b981', font: { size: 11 } },
-          title: { display: true, text: 'MQ-135 PPM', color: '#10b981', font: { size: 10 } }
+          ticks: { color: '#0d7c75', font: { size: 11, family: 'IBM Plex Mono' } },
+          title: { display: true, text: 'MQ-135 PPM', color: '#0d7c75', font: { size: 10, family: 'Epilogue' } }
         }
       }
     }
   });
+  renderChartLegend(sessionDetailChart, 'sessionDetailLegend');
 }
 
 function closeSessionDetail() {

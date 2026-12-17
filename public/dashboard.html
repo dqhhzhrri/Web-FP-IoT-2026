@@ -98,7 +98,7 @@
     <div id="section-overview" class="space-y-3.5 sm:space-y-4">
 
       <!-- STATUS PERANGKAT & KONEKSI USB -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="pb-3 ink-panel-head flex flex-wrap items-center justify-between gap-2">
         <span id="liveBadge" class="ink-tag ink-tag--warn max-w-full">
           <span id="liveText" class="truncate">Menunggu Perangkat…</span>
         </span>
@@ -118,7 +118,7 @@
       </div>
 
       <!-- BARIS ATAS: STATUS KABIN + KONTROL SESI RINGKAS -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5">
 
         <!-- Status Kualitas Udara Kabin -->
         <div class="lg:col-span-5 ink-well p-4 flex flex-col justify-between gap-2.5 min-w-0">
@@ -128,10 +128,7 @@
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-baseline gap-2 min-w-0">
-              <span id="kpiStatusValue" class="text-2xl sm:text-3xl font-bold leading-none ink-status-val--idle">MENUNGGU</span>
-              <span id="kpiStatusArrow" class="text-xs font-bold ink-muted shrink-0">OK</span>
-            </div>
+            <span id="kpiStatusValue" class="ink-status-hero ink-status-val--idle">MENUNGGU</span>
             <span id="kpiStatusPill" class="ink-tag ink-tag--neutral max-w-full truncate">
               Belum ada pembacaan sensor
             </span>
@@ -144,10 +141,10 @@
         </div>
 
         <!-- Kontrol Sesi Perekaman (Ringkas) -->
-        <div class="lg:col-span-7 ink-panel p-4 flex flex-col justify-between gap-3 min-w-0">
+        <div class="lg:col-span-7 flex flex-col justify-between gap-3 py-1 min-w-0">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <h3 class="ink-title text-xs shrink-0">Sesi perekaman</h3>
+              <h3 class="ink-title text-sm shrink-0">Sesi perekaman</h3>
               <span id="sessionStateBadge" class="ink-tag ink-tag--neutral max-w-full">
                 <span id="sessionStateText" class="truncate">Belum dimulai</span>
               </span>
@@ -164,14 +161,14 @@
               type="text"
               aria-label="Nama sesi perekaman"
               placeholder="Nama sesi (opsional)…"
-              class="w-full sm:flex-1 sm:min-w-[160px] px-3 py-1.5 ink-input text-xs"
+              class="w-full sm:flex-1 sm:min-w-[160px] px-3 py-2 ink-input text-xs"
             />
-            <div class="grid grid-cols-3 sm:flex items-center gap-1.5 w-full sm:w-auto shrink-0">
+            <div class="grid grid-cols-3 sm:flex items-center gap-2 w-full sm:w-auto shrink-0">
               <button
                 id="btnSessionStart"
                 type="button"
                 onclick="startSession()"
-                class="px-3 py-1.5 ink-btn ink-btn--accent text-xs inline-flex items-center justify-center gap-1.5"
+                class="px-3.5 py-2 ink-btn ink-btn--primary text-xs inline-flex items-center justify-center gap-1.5"
               >
                 <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
                 <span id="btnSessionStartText">Start</span>
@@ -181,7 +178,7 @@
                 type="button"
                 onclick="pauseSession()"
                 disabled
-                class="px-3 py-1.5 ink-btn ink-btn--warn text-xs inline-flex items-center justify-center gap-1.5"
+                class="px-3.5 py-2 ink-btn text-xs inline-flex items-center justify-center gap-1.5"
               >
                 <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
                 Pause
@@ -191,7 +188,7 @@
                 type="button"
                 onclick="stopSession()"
                 disabled
-                class="px-3 py-1.5 ink-btn ink-btn--danger-solid text-xs inline-flex items-center justify-center gap-1.5"
+                class="px-3.5 py-2 ink-btn ink-btn--danger text-xs inline-flex items-center justify-center gap-1.5"
               >
                 <svg class="w-3.5 h-3.5 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
                 Stop
@@ -202,11 +199,11 @@
       </div>
 
       <!-- GRAFIK TREN GAS + RINGKASAN GABUNGAN 6 SENSOR -->
-      <div class="ink-panel p-3.5 sm:p-5 space-y-3">
+      <section class="ink-band space-y-3.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="min-w-0">
             <h3 class="ink-title text-sm sm:text-base">Tren konsentrasi gas</h3>
-            <p class="text-[11px] sm:text-xs ink-muted mt-0.5">
+            <p class="text-xs ink-muted mt-0.5">
               Real-time 6 sensor MQ (MQ-3 x100, MQ-135 sumbu kanan).
               <span id="vocLiveValue" class="font-semibold mono">VOC: --</span>
             </p>
@@ -214,21 +211,23 @@
           <span id="gasTrendSampleCount" class="ink-tag ink-tag--neutral shrink-0">0 sampel terakhir</span>
         </div>
 
-        <!-- Ringkasan 6 Sensor Digabung (1 Strip Ringkas) -->
-        <div id="sensorGridOverview" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
+        <!-- Ringkasan 6 Sensor Digabung (1 Strip Bergaris Tipis) -->
+        <div id="sensorGridOverview" class="ink-sensor-strip grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"></div>
 
         <div class="relative h-52 sm:h-64 lg:h-72 w-full">
           <canvas id="gasTrendChart" aria-label="Grafik tren konsentrasi gas real-time"></canvas>
         </div>
-      </div>
+
+        <div id="gasTrendLegend" class="ink-legend" aria-label="Legenda grafik gas"></div>
+      </section>
 
       <!-- Opsi A: Info Ambang & Konfigurasi PCB 6 Sensor (Collapsed by default) -->
-      <details id="sensorDetailsDisclosure" class="ink-panel overflow-hidden">
-        <summary class="px-4 py-3 cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-semibold ink-summary-row list-none">
+      <details id="sensorDetailsDisclosure" class="ink-band">
+        <summary class="py-2 cursor-pointer select-none flex items-center justify-between gap-2 text-xs font-semibold ink-summary-row list-none">
           <span class="min-w-0 truncate">Info ambang dan konfigurasi 6 sensor MQ (PCB)</span>
           <span class="text-[11px] font-semibold mono shrink-0"><span class="hidden sm:inline">VCC 5.0V, </span>Lihat detail</span>
         </summary>
-        <div class="p-4 pt-3 ink-panel-foot">
+        <div class="pt-3">
           <div id="sensorGridFull" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
       </details>
@@ -349,6 +348,7 @@
           <div class="relative h-64 sm:h-72 w-full">
             <canvas id="sessionDetailChart" aria-label="Grafik tren konsentrasi gas sesi terpilih"></canvas>
           </div>
+          <div id="sessionDetailLegend" class="ink-legend mt-3" aria-label="Legenda grafik sesi"></div>
         </div>
 
         <div class="overflow-x-auto">
