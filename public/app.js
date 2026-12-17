@@ -198,10 +198,10 @@ function updateUsbButtonUI() {
 
   if (btn && btnText) {
     if (usbSerial.connected) {
-      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition shrink-0';
       btnText.textContent = 'USB Terhubung (Putus)';
     } else {
-      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition shrink-0';
       btnText.textContent = 'Hubungkan USB';
     }
   }
@@ -214,24 +214,24 @@ function setLiveConnectionBadge(mode) {
   if (!liveBadge || !liveDot || !liveText) return;
 
   if (mode === 'usb-ok') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 max-w-full';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0';
     liveText.textContent = `USB Cabin-Nose v4 Aktif${usbSerial.pompaOn ? ' • Pompa ON' : ''}`;
   } else if (mode === 'usb-nan') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 max-w-full';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
     liveText.textContent = 'USB Aktif (ADS Belum Kebaca - Cek 5V J1)';
   } else if (mode === 'server-ok') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 max-w-full';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
     liveText.textContent = 'Perangkat Terhubung';
   } else if (mode === 'ready') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse';
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 max-w-full';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
     liveText.textContent = 'Siap Menerima Data';
   } else {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500';
+    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 max-w-full';
+    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
     liveText.textContent = 'Koneksi Terputus';
   }
 }
