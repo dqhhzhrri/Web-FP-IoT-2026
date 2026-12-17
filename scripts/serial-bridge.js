@@ -27,12 +27,12 @@ function hitungPPM(rsKOhm, r0KOhm, a, b) {
   return a * Math.pow(ratio, b);
 }
 
-// Batas status sesuai rekomendasi (MQ-3 waspada 0.05 mg/L)
+// Batas status selaras dengan dashboard (MQ-3 waspada 0.60, bahaya 0.85 mg/L)
 function getStatus(mq2, mq3, mq135, mq7, mq9, mq4) {
-  if (mq2 >= 300 || mq3 >= 0.25 || mq135 >= 400 || mq7 >= 35 || mq9 >= 300 || mq4 >= 300) {
+  if (mq2 >= 300 || mq3 >= 0.85 || mq135 >= 400 || mq7 >= 35 || mq9 >= 300 || mq4 >= 300) {
     return 'BAHAYA';
   }
-  if (mq2 >= 150 || mq3 >= 0.05 || mq135 >= 200 || mq7 >= 15 || mq9 >= 200 || mq4 >= 200) {
+  if (mq2 >= 150 || mq3 >= 0.60 || mq135 >= 200 || mq7 >= 15 || mq9 >= 200 || mq4 >= 200) {
     return 'WASPADA';
   }
   return 'AMAN';

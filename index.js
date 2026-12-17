@@ -29,7 +29,7 @@ const ALLOWED_STATUSES = new Set(['AMAN', 'WASPADA', 'BAHAYA']);
 
 const STATUS_THRESHOLDS = {
   mq2_asap_ppm: [150, 300],
-  mq3_alkohol_mgl: [0.12, 0.25],
+  mq3_alkohol_mgl: [0.60, 0.85],
   mq135_voc_ppm: [200, 400],
   mq7_co_ppm: [15, 35],
   mq9_hidrokarbon_ppm: [200, 300],
