@@ -98,12 +98,12 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
     data: {
       labels: [],
       datasets: [
-        { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
-        { label: 'MQ-7 (CO)',          data: [], borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
-        { label: 'MQ-135 (VOC, sumbu kanan)', data: [], borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y1' },
-        { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
-        { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' },
-        { label: 'MQ-4 (Metana)',      data: [], borderColor: '#d406c3', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' }
+        { label: 'MQ-2 (Asap/LPG)',    data: [], borderColor: '#b4690e', backgroundColor: 'rgba(180, 105, 14, 0.08)', tension: 0.35, borderWidth: 2, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-7 (CO)',          data: [], borderColor: '#c23b2b', backgroundColor: 'rgba(194, 59, 43, 0.08)',  tension: 0.35, borderWidth: 2.2, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-135 (VOC, sumbu kanan)', data: [], borderColor: '#0d7c75', backgroundColor: 'rgba(13, 124, 117, 0.08)', tension: 0.35, borderWidth: 2.2, pointRadius: 0, pointHoverRadius: 5, yAxisID: 'y1' },
+        { label: 'MQ-3 (Alc x100)',    data: [], borderColor: '#6d4c7d', backgroundColor: 'rgba(109, 76, 125, 0.08)', tension: 0.35, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
+        { label: 'MQ-9 (Hidrokarbon)', data: [], borderColor: '#2b5b84', backgroundColor: 'rgba(43, 91, 132, 0.08)',  tension: 0.35, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' },
+        { label: 'MQ-4 (Metana)',      data: [], borderColor: '#262626', backgroundColor: 'rgba(38, 38, 38, 0.08)',   tension: 0.35, borderWidth: 1.8, pointRadius: 0, pointHoverRadius: 4, yAxisID: 'y' }
       ]
     },
     options: {
@@ -114,19 +114,19 @@ if (gasChartCanvas && typeof Chart !== 'undefined') {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 7, padding: 16, font: { size: 11, family: 'Plus Jakarta Sans' }, color: '#475569' }
+          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Epilogue' }, color: '#5c5c5c' }
         },
         tooltip: {
-          backgroundColor: '#ffffff',
-          titleColor: '#0f172a',
-          bodyColor: '#334155',
-          borderColor: '#e2e8f0',
+          backgroundColor: '#fcfcfa',
+          titleColor: '#1a1a1a',
+          bodyColor: '#363636',
+          borderColor: '#d9d9d5',
           borderWidth: 1,
           padding: 12,
           boxPadding: 5,
           usePointStyle: true,
-          titleFont: { weight: 'bold', size: 12 },
-          bodyFont: { family: 'JetBrains Mono', size: 11 },
+          titleFont: { weight: 'bold', size: 12, family: 'Epilogue' },
+          bodyFont: { family: 'IBM Plex Mono', size: 11 },
           callbacks: {
             label: formatChartTooltip
           }
@@ -198,10 +198,10 @@ function updateUsbButtonUI() {
 
   if (btn && btnText) {
     if (usbSerial.connected) {
-      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition shrink-0';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 ink-btn ink-btn--ok text-xs shrink-0';
       btnText.textContent = 'USB Terhubung (Putus)';
     } else {
-      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition shrink-0';
+      btn.className = 'hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 ink-btn text-xs shrink-0';
       btnText.textContent = 'Hubungkan USB';
     }
   }
@@ -209,29 +209,23 @@ function updateUsbButtonUI() {
 
 function setLiveConnectionBadge(mode) {
   const liveBadge = document.getElementById('liveBadge');
-  const liveDot = document.getElementById('liveDot');
   const liveText = document.getElementById('liveText');
-  if (!liveBadge || !liveDot || !liveText) return;
+  if (!liveBadge || !liveText) return;
 
   if (mode === 'usb-ok') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 max-w-full';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0';
-    liveText.textContent = `USB Cabin-Nose v4 Aktif${usbSerial.pompaOn ? ' • Pompa ON' : ''}`;
+    liveBadge.className = 'ink-tag ink-tag--ok max-w-full';
+    liveText.textContent = `USB Cabin-Nose v4 Aktif${usbSerial.pompaOn ? ' (Pompa ON)' : ''}`;
   } else if (mode === 'usb-nan') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 max-w-full';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
+    liveBadge.className = 'ink-tag ink-tag--warn max-w-full';
     liveText.textContent = 'USB Aktif (ADS Belum Kebaca - Cek 5V J1)';
   } else if (mode === 'server-ok') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 max-w-full';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0';
+    liveBadge.className = 'ink-tag ink-tag--ok max-w-full';
     liveText.textContent = 'Perangkat Terhubung';
   } else if (mode === 'ready') {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 max-w-full';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse shrink-0';
+    liveBadge.className = 'ink-tag ink-tag--warn max-w-full';
     liveText.textContent = 'Siap Menerima Data';
   } else {
-    liveBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 max-w-full';
-    liveDot.className = 'w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
+    liveBadge.className = 'ink-tag ink-tag--danger max-w-full';
     liveText.textContent = 'Koneksi Terputus';
   }
 }
@@ -499,29 +493,29 @@ window.sendSerialCommand = sendSerialCommand;
 const STATUS_META = {
   AMAN: {
     label: 'AMAN',
-    valueClass: 'text-2xl font-extrabold text-emerald-600',
-    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700',
+    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--ok',
+    pillClass: 'ink-tag ink-tag--ok max-w-full truncate',
     pillText: 'Udara kabin bersih',
-    arrowClass: 'text-xs font-bold text-emerald-600',
-    arrowText: '\u25CF OK',
+    arrowClass: 'text-xs font-bold ink-status-val--ok shrink-0',
+    arrowText: 'OK',
     alert: false
   },
   WASPADA: {
     label: 'WASPADA',
-    valueClass: 'text-2xl font-extrabold text-amber-600',
-    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700',
+    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--warn',
+    pillClass: 'ink-tag ink-tag--warn max-w-full truncate',
     pillText: 'Kualitas udara menurun',
-    arrowClass: 'text-xs font-bold text-amber-600',
-    arrowText: '\u25B2 WARN',
+    arrowClass: 'text-xs font-bold ink-status-val--warn shrink-0',
+    arrowText: 'WARN',
     alert: true
   },
   BAHAYA: {
     label: 'BAHAYA',
-    valueClass: 'text-2xl font-extrabold text-rose-600',
-    pillClass: 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-rose-50 text-rose-700',
+    valueClass: 'text-2xl sm:text-3xl font-bold leading-none ink-status-val--danger',
+    pillClass: 'ink-tag ink-tag--danger max-w-full truncate',
     pillText: 'Gas berbahaya terdeteksi!',
-    arrowClass: 'text-xs font-bold text-rose-600',
-    arrowText: '\u25B2 ALERT',
+    arrowClass: 'text-xs font-bold ink-status-val--danger shrink-0',
+    arrowText: 'ALERT',
     alert: true
   }
 };
@@ -663,24 +657,24 @@ function renderSensorCards(sensorsData = {}) {
   if (overviewEl) {
     overviewEl.innerHTML = SENSORS_META.map(m => {
       const val = Number(sensorsData[m.key] || 0);
-      let dotClass = 'bg-emerald-500';
-      let boxClass = 'bg-slate-50/80 border-slate-200/70';
+      let chipClass = 'ink-sensor-chip';
+      let stateTag = '<span class="text-[10px] font-semibold ink-status-val--ok">Aman</span>';
       if (val >= m.danger) {
-        dotClass = 'bg-rose-500';
-        boxClass = 'bg-rose-50 border-rose-200';
+        chipClass = 'ink-sensor-chip ink-sensor-chip--danger';
+        stateTag = '<span class="text-[10px] font-bold ink-status-val--danger">Bahaya</span>';
       } else if (val >= m.warn) {
-        dotClass = 'bg-amber-500';
-        boxClass = 'bg-amber-50 border-amber-200';
+        chipClass = 'ink-sensor-chip ink-sensor-chip--warn';
+        stateTag = '<span class="text-[10px] font-bold ink-status-val--warn">Waspada</span>';
       }
       return `
-        <div class="rounded-xl px-2.5 py-2 border ${boxClass}">
+        <div class="${chipClass}">
           <div class="flex items-center justify-between gap-1">
-            <span class="text-[10px] font-bold text-slate-500 mono">${m.code}</span>
-            <span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>
+            <span class="text-[11px] font-semibold ink-muted mono">${m.code}</span>
+            ${stateTag}
           </div>
-          <div class="mt-0.5 flex items-baseline gap-1">
-            <span class="text-sm font-extrabold text-slate-900 mono">${val.toFixed(m.dec)}</span>
-            <span class="text-[10px] text-slate-400">${m.unit}</span>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span class="text-sm font-bold mono">${val.toFixed(m.dec)}</span>
+            <span class="text-[10px] ink-muted">${m.unit}</span>
           </div>
         </div>
       `;
@@ -697,34 +691,37 @@ function renderSensorCards(sensorsData = {}) {
     const val = Number(sensorsData[m.key] || 0);
     const pct = Math.min(100, Math.max(0, (val / m.max) * 100));
 
-    let badgeClass = 'bg-emerald-50 text-emerald-700';
+    let badgeClass = 'ink-tag ink-tag--ok';
     let badgeText = 'Aman';
+    let barClass = 'ink-bar-fill';
     if (val >= m.danger) {
-      badgeClass = 'bg-rose-50 text-rose-700';
+      badgeClass = 'ink-tag ink-tag--danger';
       badgeText = 'Bahaya';
+      barClass = 'ink-bar-fill ink-bar-fill--danger';
     } else if (val >= m.warn) {
-      badgeClass = 'bg-amber-50 text-amber-700';
+      badgeClass = 'ink-tag ink-tag--warn';
       badgeText = 'Waspada';
+      barClass = 'ink-bar-fill ink-bar-fill--warn';
     }
 
     return `
-      <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs hover:border-blue-300 transition">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 mono">${m.code}</span>
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${badgeText}</span>
+      <div class="ink-well p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span class="ink-tag ink-tag--neutral mono">${m.code}</span>
+          <span class="${badgeClass}">${badgeText}</span>
         </div>
-        <div class="mt-3">
-          <div class="text-xs font-semibold text-slate-700">${m.name}</div>
-          <div class="text-[11px] text-slate-400 mono mt-0.5">${m.slot}</div>
+        <div class="mt-2.5">
+          <div class="text-xs font-semibold">${m.name}</div>
+          <div class="text-[11px] ink-muted mono mt-0.5">${m.slot}</div>
         </div>
-        <div class="mt-4 flex items-baseline gap-1.5">
-          <span class="text-2xl font-extrabold text-slate-900 mono">${val.toFixed(m.dec)}</span>
-          <span class="text-xs font-semibold text-slate-400">${m.unit}</span>
+        <div class="mt-3 flex items-baseline gap-1.5">
+          <span class="text-2xl font-bold mono">${val.toFixed(m.dec)}</span>
+          <span class="text-xs font-semibold ink-muted">${m.unit}</span>
         </div>
-        <div class="w-full bg-slate-100 h-2 rounded-full mt-3 overflow-hidden">
-          <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background-color:${m.color}"></div>
+        <div class="ink-bar-track mt-3">
+          <div class="${barClass}" style="width:${pct}%"></div>
         </div>
-        <div class="flex justify-between text-[10px] text-slate-400 mt-1.5 mono">
+        <div class="flex justify-between text-[10px] ink-muted mt-1.5 mono">
           <span>Waspada: ${m.warn}</span>
           <span>Bahaya: ${m.danger} ${m.unit}</span>
         </div>
@@ -803,61 +800,31 @@ function updateSessionUI() {
 
   if (activeSession.state === 'recording') {
     const faseInfo = usbSerial.connected
-      ? ` • ${usbSerial.phase.toUpperCase()} (${usbSerial.phaseRemainingSec}s)`
+      ? ` ${usbSerial.phase.toUpperCase()} (${usbSerial.phaseRemainingSec}s)`
       : '';
-    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
-    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse';
-    if (stateText) stateText.textContent = `Merekam Sesi${faseInfo}`;
+    if (stateBadge) stateBadge.className = 'ink-tag ink-tag--ok max-w-full';
+    if (stateText) stateText.textContent = `Merekam${faseInfo}`;
     if (startBtn) startBtn.disabled = true;
     if (startBtnText) startBtnText.textContent = 'Start';
     if (pauseBtn) pauseBtn.disabled = false;
     if (stopBtn) stopBtn.disabled = false;
     if (nameInput) nameInput.disabled = false;
-
-    if (kpiState) {
-      kpiState.textContent = usbSerial.connected ? usbSerial.phase.toUpperCase() : 'MEREKAM';
-      kpiState.className = 'text-2xl font-extrabold text-emerald-600';
-    }
-    if (kpiPill) {
-      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
-      kpiPill.textContent = `${sampleCount} sampel terekam${faseInfo}`;
-    }
   } else if (activeSession.state === 'paused') {
-    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200';
-    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+    if (stateBadge) stateBadge.className = 'ink-tag ink-tag--warn max-w-full';
     if (stateText) stateText.textContent = 'Dijeda';
     if (startBtn) startBtn.disabled = false;
     if (startBtnText) startBtnText.textContent = 'Lanjutkan';
     if (pauseBtn) pauseBtn.disabled = true;
     if (stopBtn) stopBtn.disabled = false;
     if (nameInput) nameInput.disabled = false;
-
-    if (kpiState) {
-      kpiState.textContent = 'DIJEDA';
-      kpiState.className = 'text-2xl font-extrabold text-amber-600';
-    }
-    if (kpiPill) {
-      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-700';
-      kpiPill.textContent = `${sampleCount} sampel sementara tersimpan`;
-    }
   } else {
-    if (stateBadge) stateBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600';
-    if (stateDot) stateDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-400';
-    if (stateText) stateText.textContent = 'Belum Dimulai';
+    if (stateBadge) stateBadge.className = 'ink-tag ink-tag--neutral max-w-full';
+    if (stateText) stateText.textContent = 'Belum dimulai';
     if (startBtn) startBtn.disabled = false;
     if (startBtnText) startBtnText.textContent = 'Start';
     if (pauseBtn) pauseBtn.disabled = true;
     if (stopBtn) stopBtn.disabled = true;
     if (nameInput) nameInput.disabled = false;
-
-    if (kpiState) {
-      kpiState.textContent = 'SIAP';
-      kpiState.className = 'text-2xl font-extrabold text-slate-900';
-    }
-    if (kpiPill) {
-      kpiPill.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600';
-      kpiPill.textContent = `${savedSessions.length} sesi tersimpan di riwayat`;
-    }
   }
 }
 
@@ -1169,8 +1136,8 @@ function syncLiveSelectionUI(totalCount) {
   updatePresetButtons(
     'livePreset',
     liveSelection.mode,
-    'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs transition',
-    'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition'
+    'ink-preset-btn ink-preset-btn--active',
+    'ink-preset-btn'
   );
 }
 
@@ -1218,7 +1185,7 @@ function updateLogsAndActivities(history) {
     }
     if (logsEl) {
       logsEl.innerHTML = `
-        <tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
+        <tr><td colspan="10" class="py-8 text-center ink-muted">Belum ada data log.</td></tr>
       `;
     }
     syncLiveSelectionUI(0);
@@ -1264,13 +1231,13 @@ function updateLogsAndActivities(history) {
       const checkedAttr = liveSelection.keys.has(key) ? 'checked' : '';
       const statusKey = resolveReadingStatus(item);
       const badge = statusKey === 'BAHAYA'
-        ? 'bg-rose-50 text-rose-700'
+        ? 'ink-tag ink-tag--danger'
         : statusKey === 'WASPADA'
-        ? 'bg-amber-50 text-amber-700'
-        : 'bg-emerald-50 text-emerald-700';
+        ? 'ink-tag ink-tag--warn'
+        : 'ink-tag ink-tag--ok';
 
       return `
-        <tr class="hover:bg-slate-50">
+        <tr>
           <td class="py-2.5 px-4">
             <input
               type="checkbox"
@@ -1278,12 +1245,12 @@ function updateLogsAndActivities(history) {
               ${checkedAttr}
               onchange="toggleLiveRowSelection(this.dataset.liveKey, this.checked)"
               aria-label="Pilih baris ${escapeHtml(formatTimeOnly(item.timestamp))}"
-              class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              class="w-3.5 h-3.5 cursor-pointer"
             />
           </td>
-          <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
-          <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
-          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
+          <td class="py-2.5 px-4 ink-muted whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap">${escapeHtml(item.device)}</td>
+          <td class="py-2.5 px-4"><span class="${badge}">${statusKey}</span></td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
@@ -1363,7 +1330,7 @@ function renderSessionsTable() {
   if (!tbody) return;
 
   if (!savedSessions.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center ink-muted">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>';
     syncSessionsListSelectionUI();
     return;
   }
@@ -1372,11 +1339,11 @@ function renderSessionsTable() {
     const isSelected = session.id === selectedSessionId;
     const isChecked = selectedSessionIds.has(session.id) ? 'checked' : '';
     const sourceBadge = session.source === 'imported'
-      ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700">Import</span>'
-      : '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700">Rekaman</span>';
+      ? '<span class="ink-tag ink-tag--neutral">Import</span>'
+      : '<span class="ink-tag ink-tag--ok">Rekaman</span>';
 
     return `
-      <tr class="${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50'} transition">
+      <tr class="${isSelected ? 'ink-row--selected' : ''}">
         <td class="py-3 px-4">
           <input
             type="checkbox"
@@ -1384,19 +1351,19 @@ function renderSessionsTable() {
             ${isChecked}
             onchange="toggleSessionListSelection(this.dataset.sessionId, this.checked)"
             aria-label="Pilih sesi ${escapeHtml(session.name)}"
-            class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+            class="w-3.5 h-3.5 cursor-pointer"
           />
         </td>
-        <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(session.name)}</td>
+        <td class="py-3 px-4 font-semibold whitespace-nowrap">${escapeHtml(session.name)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${sourceBadge}</td>
-        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_V4')}</td>
-        <td class="py-3 px-4 mono text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(session.startedAt))}</td>
-        <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${formatDuration(session.durationSec)}</td>
-        <td class="py-3 px-4 mono font-semibold text-slate-700 whitespace-nowrap">${session.readings.length} sampel</td>
+        <td class="py-3 px-4 mono ink-muted whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_V4')}</td>
+        <td class="py-3 px-4 mono ink-muted whitespace-nowrap">${escapeHtml(formatDateTime(session.startedAt))}</td>
+        <td class="py-3 px-4 mono ink-muted whitespace-nowrap">${formatDuration(session.durationSec)}</td>
+        <td class="py-3 px-4 mono font-semibold whitespace-nowrap">${session.readings.length} sampel</td>
         <td class="py-3 px-4 whitespace-nowrap text-right">
           <div class="inline-flex items-center gap-1.5">
-            <button type="button" onclick="viewSessionDetail('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] transition">Detail</button>
-            <button type="button" onclick="deleteSession('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px] transition">Hapus</button>
+            <button type="button" onclick="viewSessionDetail('${escapeHtml(session.id)}')" class="px-2.5 py-1 ink-btn text-[11px]">Detail</button>
+            <button type="button" onclick="deleteSession('${escapeHtml(session.id)}')" class="px-2.5 py-1 ink-btn ink-btn--danger text-[11px]">Hapus</button>
           </div>
         </td>
       </tr>
@@ -1449,8 +1416,8 @@ function syncSessionSelectionUI(totalCount) {
   updatePresetButtons(
     'sessionPreset',
     sessionSelection.mode,
-    'px-2 py-1 rounded-md bg-blue-600 text-white transition',
-    'px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition'
+    'ink-preset-btn ink-preset-btn--active',
+    'ink-preset-btn'
   );
 }
 
@@ -1503,15 +1470,15 @@ function viewSessionDetail(sessionId) {
   document.getElementById('sessionDetailTitle').textContent = session.name;
   const badge = document.getElementById('sessionDetailBadge');
   if (session.source === 'imported') {
-    badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-100 text-indigo-700';
+    badge.className = 'ink-tag ink-tag--neutral shrink-0';
     badge.textContent = 'Import File';
   } else {
-    badge.className = 'px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-100 text-emerald-700';
+    badge.className = 'ink-tag ink-tag--ok shrink-0';
     badge.textContent = 'Rekaman Sesi';
   }
 
   document.getElementById('sessionDetailMeta').textContent =
-    `${session.device || 'CABIN_NOSE_V4'} • ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} • Durasi ${formatDuration(session.durationSec)} • ${session.readings.length} sampel`;
+    `${session.device || 'CABIN_NOSE_V4'} | ${formatDateTime(session.startedAt)} - ${formatDateTime(session.endedAt)} | Durasi ${formatDuration(session.durationSec)} | ${session.readings.length} sampel`;
 
   const summaryContainer = document.getElementById('sessionDetailSummary');
   summaryContainer.innerHTML = SENSORS_META.map(meta => {
@@ -1519,12 +1486,12 @@ function viewSessionDetail(sessionId) {
     const avg = values.length ? values.reduce((acc, v) => acc + v, 0) / values.length : 0;
     const peak = values.length ? Math.max(...values) : 0;
     return `
-      <div class="bg-white rounded-xl p-3 border border-slate-200/80">
-        <div class="text-[11px] font-bold text-slate-700 mono">${meta.code}</div>
-        <div class="text-[10px] text-slate-400 truncate">${meta.name}</div>
+      <div class="ink-well p-3">
+        <div class="text-[11px] font-bold mono">${meta.code}</div>
+        <div class="text-[10px] ink-muted truncate">${meta.name}</div>
         <div class="mt-2 flex items-baseline justify-between text-[11px] mono">
-          <span class="text-slate-500">Avg: <strong class="text-slate-800">${avg.toFixed(meta.dec)}</strong></span>
-          <span class="text-slate-500">Max: <strong class="text-blue-600">${peak.toFixed(meta.dec)}</strong></span>
+          <span class="ink-muted">Avg: <strong>${avg.toFixed(meta.dec)}</strong></span>
+          <span class="ink-muted">Max: <strong class="ink-status-val--ok">${peak.toFixed(meta.dec)}</strong></span>
         </div>
       </div>
     `;
@@ -1539,12 +1506,12 @@ function viewSessionDetail(sessionId) {
         const checkedAttr = sessionSelection.indices.has(idx) ? 'checked' : '';
         const statusKey = resolveReadingStatus(item);
         const badgeClass = statusKey === 'BAHAYA'
-          ? 'bg-rose-50 text-rose-700'
+          ? 'ink-tag ink-tag--danger'
           : statusKey === 'WASPADA'
-          ? 'bg-amber-50 text-amber-700'
-          : 'bg-emerald-50 text-emerald-700';
+          ? 'ink-tag ink-tag--warn'
+          : 'ink-tag ink-tag--ok';
         return `
-        <tr class="hover:bg-slate-50">
+        <tr>
           <td class="py-2.5 px-4">
             <input
               type="checkbox"
@@ -1552,13 +1519,13 @@ function viewSessionDetail(sessionId) {
               ${checkedAttr}
               onchange="toggleSessionRowSelection(Number(this.dataset.sessionIdx), this.checked)"
               aria-label="Pilih sampel sesi #${idx + 1}"
-              class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+              class="w-3.5 h-3.5 cursor-pointer"
             />
           </td>
-          <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
-          <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
-          <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
-          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badgeClass}">${statusKey}</span></td>
+          <td class="py-2.5 px-4 ink-muted">${idx + 1}</td>
+          <td class="py-2.5 px-4 ink-muted whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
+          <td class="py-2.5 px-4"><span class="${badgeClass}">${statusKey}</span></td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
           <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
@@ -1620,12 +1587,12 @@ function renderSessionDetailChart(session) {
     data: {
       labels,
       datasets: [
-        { label: 'MQ-2 (Asap/LPG)',    data: valuesOf('mq2_asap_ppm'),        borderColor: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
-        { label: 'MQ-7 (CO)',          data: valuesOf('mq7_co_ppm'),           borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.08)',  tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
-        { label: 'MQ-135 (VOC, sumbu kanan)', data: valuesOf('mq135_voc_ppm'), borderColor: '#10b981', backgroundColor: 'rgba(16, 185, 129, 0.08)', tension: 0.42, borderWidth: 2.3, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y1' },
-        { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#8b5cf6', backgroundColor: 'rgba(139, 92, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
-        { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#3b82f6', backgroundColor: 'rgba(59, 130, 246, 0.08)', tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' },
-        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#06b6d4', backgroundColor: 'rgba(6, 182, 212, 0.08)',  tension: 0.42, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' }
+        { label: 'MQ-2 (Asap/LPG)',    data: valuesOf('mq2_asap_ppm'),        borderColor: '#b4690e', backgroundColor: 'rgba(180, 105, 14, 0.08)', tension: 0.35, borderWidth: 2, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-7 (CO)',          data: valuesOf('mq7_co_ppm'),           borderColor: '#c23b2b', backgroundColor: 'rgba(194, 59, 43, 0.08)',  tension: 0.35, borderWidth: 2.2, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y' },
+        { label: 'MQ-135 (VOC, sumbu kanan)', data: valuesOf('mq135_voc_ppm'), borderColor: '#0d7c75', backgroundColor: 'rgba(13, 124, 117, 0.08)', tension: 0.35, borderWidth: 2.2, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 5, yAxisID: 'y1' },
+        { label: 'MQ-3 (Alc x100)',    data: valuesOf('mq3_alkohol_mgl').map(v => v * 100), borderColor: '#6d4c7d', backgroundColor: 'rgba(109, 76, 125, 0.08)', tension: 0.35, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, borderDash: [4, 4], yAxisID: 'y' },
+        { label: 'MQ-9 (Hidrokarbon)', data: valuesOf('mq9_hidrokarbon_ppm'),  borderColor: '#2b5b84', backgroundColor: 'rgba(43, 91, 132, 0.08)',  tension: 0.35, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' },
+        { label: 'MQ-4 (Metana)',      data: valuesOf('mq4_metana_ppm'),       borderColor: '#262626', backgroundColor: 'rgba(38, 38, 38, 0.08)',   tension: 0.35, borderWidth: 1.8, pointRadius: readingCount > 60 ? 0 : 2, pointHoverRadius: 4, yAxisID: 'y' }
       ]
     },
     options: {
@@ -1636,19 +1603,19 @@ function renderSessionDetailChart(session) {
       plugins: {
         legend: {
           position: 'bottom',
-          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Plus Jakarta Sans' }, color: '#475569' }
+          labels: { usePointStyle: true, boxWidth: 7, padding: 14, font: { size: 11, family: 'Epilogue' }, color: '#5c5c5c' }
         },
         tooltip: {
-          backgroundColor: '#ffffff',
-          titleColor: '#0f172a',
-          bodyColor: '#334155',
-          borderColor: '#e2e8f0',
+          backgroundColor: '#fcfcfa',
+          titleColor: '#1a1a1a',
+          bodyColor: '#363636',
+          borderColor: '#d9d9d5',
           borderWidth: 1,
           padding: 12,
           boxPadding: 5,
           usePointStyle: true,
-          titleFont: { weight: 'bold', size: 12 },
-          bodyFont: { family: 'JetBrains Mono', size: 11 },
+          titleFont: { weight: 'bold', size: 12, family: 'Epilogue' },
+          bodyFont: { family: 'IBM Plex Mono', size: 11 },
           callbacks: {
             label: formatChartTooltip
           }
@@ -2006,8 +1973,8 @@ function switchTab(tabName) {
     const btn = document.getElementById(`nav-${t}`);
     if (btn) {
       btn.className = t === targetTab
-        ? 'nav-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
-        : 'nav-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        ? 'nav-btn ink-tab ink-tab--active'
+        : 'nav-btn ink-tab';
       if (t === targetTab) btn.setAttribute('aria-current', 'page');
       else btn.removeAttribute('aria-current');
     }
@@ -2015,8 +1982,8 @@ function switchTab(tabName) {
     const mbtn = document.getElementById(`mnav-${t}`);
     if (mbtn) {
       mbtn.className = t === targetTab
-        ? 'mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-blue-600 transition'
-        : 'mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 transition';
+        ? 'mnav-btn ink-mnav-btn ink-mnav-btn--active flex flex-col items-center justify-center gap-0.5'
+        : 'mnav-btn ink-mnav-btn flex flex-col items-center justify-center gap-0.5';
       if (t === targetTab) mbtn.setAttribute('aria-current', 'page');
       else mbtn.removeAttribute('aria-current');
     }
