@@ -1,24 +1,27 @@
-/* Hallmark · shape: app screen · theme: Ink (by request) · ink: paper · genre: editorial · v2.0.0
- * critique: flat white paper, hueless ink rules and Epilogue + IBM Plex Mono replace blue-slate SaaS cards and pastel badges
- * waive 22 · ink and greys at zero chroma · Ink notice-board aesthetic is printed in plain black
- * waive ink-second-colour · amber warn and vermilion danger tokens added · car cabin gas-safety dashboard requires 3-level hazard signalling */
+/* Hallmark · shape: app screen · theme: Ink (hybrid CabinNose blue) · genre: editorial · v2.0.0
+ * critique: flat light paper, crisp 1px rules and Epilogue + IBM Plex Mono keep the Ink structure while restoring CabinNose blue brand familiarity
+ * waive ink-second-colour · CabinNose blue brand accent plus emerald/amber/crimson hazard tokens · aligns with landing page and 3-level gas safety */
 
 :root {
-  --color-paper: oklch(99.5% 0.003 100);
-  --color-paper-2: oklch(97% 0.004 100);
-  --color-paper-3: oklch(94% 0.006 100);
-  --color-ink: oklch(16% 0 0);
-  --color-ink-2: oklch(28% 0 0);
-  --color-muted: oklch(44% 0 0);
-  --color-rule: oklch(89% 0.004 100);
-  --color-rule-2: oklch(93.5% 0.003 100);
+  --color-paper: oklch(99.2% 0.005 255);
+  --color-paper-2: oklch(96.8% 0.007 255);
+  --color-paper-3: oklch(93.8% 0.009 255);
+  --color-ink: oklch(20% 0.025 260);
+  --color-ink-2: oklch(30% 0.022 260);
+  --color-muted: oklch(46% 0.018 255);
+  --color-rule: oklch(89% 0.01 255);
+  --color-rule-2: oklch(93.5% 0.007 255);
 
-  --color-accent: oklch(50% 0.095 188);
-  --color-accent-ink: oklch(99.5% 0.003 100);
-  --color-accent-soft: oklch(93% 0.05 190);
-  --color-accent-soft-ink: oklch(27% 0.045 190);
-  --color-focus: oklch(50% 0.095 188);
+  --color-accent: oklch(54.6% 0.215 262.8);
+  --color-accent-hover: oklch(48.8% 0.217 264.4);
+  --color-accent-ink: oklch(99.2% 0.005 255);
+  --color-accent-soft: oklch(94.5% 0.03 255);
+  --color-accent-soft-ink: oklch(36% 0.14 262);
+  --color-focus: oklch(54.6% 0.215 262.8);
 
+  --color-ok: oklch(52% 0.145 158);
+  --color-ok-soft: oklch(94.5% 0.045 158);
+  --color-ok-soft-ink: oklch(30% 0.085 158);
   --color-warn: oklch(58% 0.145 72);
   --color-warn-soft: oklch(95% 0.055 84);
   --color-warn-soft-ink: oklch(34% 0.09 65);
@@ -171,8 +174,8 @@ input[type="checkbox"] {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-control);
-  background-color: var(--color-ink);
-  color: var(--color-paper);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -183,8 +186,8 @@ input[type="checkbox"] {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-pill);
-  background-color: var(--color-ink);
-  color: var(--color-paper);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
   font-size: 12px;
   font-weight: 700;
   display: inline-flex;
@@ -220,14 +223,14 @@ input[type="checkbox"] {
 }
 
 .ink-tab--active {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
+  background-color: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .ink-tab--active:hover,
 .ink-tab--active:active {
-  background-color: var(--color-ink);
-  color: var(--color-paper);
+  background-color: var(--color-accent-hover);
+  color: var(--color-accent-ink);
 }
 
 .ink-mnav-btn {
@@ -269,20 +272,20 @@ input[type="checkbox"] {
 }
 
 .ink-btn--primary {
-  background-color: var(--color-ink);
-  border-color: var(--color-ink);
-  color: var(--color-paper);
+  background-color: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
 }
 
 .ink-btn--primary:hover:not(:disabled) {
-  background-color: var(--color-ink-2);
-  border-color: var(--color-ink-2);
-  color: var(--color-paper);
+  background-color: var(--color-accent-hover);
+  border-color: var(--color-accent-hover);
+  color: var(--color-accent-ink);
 }
 
 .ink-btn--ok {
-  border-color: var(--color-accent);
-  color: var(--color-accent-soft-ink);
+  border-color: var(--color-ok);
+  color: var(--color-ok-soft-ink);
 }
 
 .ink-btn--danger {
@@ -354,8 +357,8 @@ input[type="checkbox"] {
 }
 
 .ink-tag--ok {
-  background-color: var(--color-accent-soft);
-  color: var(--color-accent-soft-ink);
+  background-color: var(--color-ok-soft);
+  color: var(--color-ok-soft-ink);
 }
 
 .ink-tag--warn {
@@ -393,7 +396,7 @@ input[type="checkbox"] {
 }
 
 .ink-status-val--ok {
-  color: var(--color-accent);
+  color: var(--color-ok);
 }
 
 .ink-status-val--warn {
@@ -478,7 +481,7 @@ input[type="checkbox"] {
 .ink-bar-fill {
   height: 100%;
   border-radius: var(--radius-pill);
-  background-color: var(--color-accent);
+  background-color: var(--color-ok);
 }
 
 .ink-bar-fill--warn {
