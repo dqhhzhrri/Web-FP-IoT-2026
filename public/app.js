@@ -32,6 +32,33 @@ let latestReadingCache = null;
 let savedSessions = [];
 let selectedSessionId = null;
 
+const liveSelection = { mode: 'all', keys: new Set() };
+const sessionSelection = { mode: 'all', indices: new Set() };
+const selectedSessionIds = new Set();
+
+function isWithinLastMinutes(itemTimestamp, referenceMs, minutes) {
+  if (!Number.isFinite(referenceMs)) return true;
+  const ts = new Date(itemTimestamp).getTime();
+  return Number.isFinite(ts) && ts >= referenceMs - minutes * 60 * 1000;
+}
+
+function getLatestTimestampMs(readings) {
+  let maxMs = -Infinity;
+  for (const item of readings) {
+    const ts = new Date(item?.timestamp).getTime();
+    if (Number.isFinite(ts) && ts > maxMs) maxMs = ts;
+  }
+  return Number.isFinite(maxMs) ? maxMs : Date.now();
+}
+
+function updatePresetButtons(prefix, activeMode, activeClass, inactiveClass) {
+  ['all', '5m', '15m'].forEach(mode => {
+    const btn = document.getElementById(`${prefix}-${mode}`);
+    if (!btn) return;
+    btn.className = mode === activeMode ? activeClass : inactiveClass;
+  });
+}
+
 // State Web Serial untuk ESP32-C3 Super Mini
 const usbSerial = {
   connected: false,
@@ -632,8 +659,39 @@ function refreshChartFromHistory(historyList) {
 }
 
 function renderSensorCards(sensorsData = {}) {
+  const overviewEl = document.getElementById('sensorGridOverview');
+  if (overviewEl) {
+    overviewEl.innerHTML = SENSORS_META.map(m => {
+      const val = Number(sensorsData[m.key] || 0);
+      let dotClass = 'bg-emerald-500';
+      let boxClass = 'bg-slate-50/80 border-slate-200/70';
+      if (val >= m.danger) {
+        dotClass = 'bg-rose-500';
+        boxClass = 'bg-rose-50 border-rose-200';
+      } else if (val >= m.warn) {
+        dotClass = 'bg-amber-500';
+        boxClass = 'bg-amber-50 border-amber-200';
+      }
+      return `
+        <div class="rounded-xl px-2.5 py-2 border ${boxClass}">
+          <div class="flex items-center justify-between gap-1">
+            <span class="text-[10px] font-bold text-slate-500 mono">${m.code}</span>
+            <span class="w-1.5 h-1.5 rounded-full ${dotClass}"></span>
+          </div>
+          <div class="mt-0.5 flex items-baseline gap-1">
+            <span class="text-sm font-extrabold text-slate-900 mono">${val.toFixed(m.dec)}</span>
+            <span class="text-[10px] text-slate-400">${m.unit}</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  const fullEl = document.getElementById('sensorGridFull');
+  if (!fullEl) return;
+
   const filterText = (document.getElementById('searchInput')?.value || '').toLowerCase();
-  const html = SENSORS_META.filter(m =>
+  fullEl.innerHTML = SENSORS_META.filter(m =>
     m.code.toLowerCase().includes(filterText) || m.name.toLowerCase().includes(filterText)
   ).map(m => {
     const val = Number(sensorsData[m.key] || 0);
@@ -673,9 +731,6 @@ function renderSensorCards(sensorsData = {}) {
       </div>
     `;
   }).join('');
-
-  document.getElementById('sensorGridOverview').innerHTML = html;
-  document.getElementById('sensorGridFull').innerHTML = html;
 }
 
 function filterSensors() {
@@ -999,16 +1054,20 @@ function updateDashboardUI(latest, history) {
     mq9_hidrokarbon_ppm: num(latest.sensors.mq9_hidrokarbon_ppm),
     mq4_metana_ppm: num(latest.sensors.mq4_metana_ppm)
   };
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+
   latestReadingCache = { ...latest, sensors: s };
   const syncTime = new Date(latest.timestamp);
-  document.getElementById('lastSyncClock').textContent = Number.isNaN(syncTime.getTime())
+  setText('lastSyncClock', Number.isNaN(syncTime.getTime())
     ? '--:--:--'
-    : syncTime.toLocaleTimeString('id-ID');
+    : syncTime.toLocaleTimeString('id-ID'));
 
-  document.getElementById('subCO').textContent = s.mq7_co_ppm.toFixed(1);
-  document.getElementById('subVOC').textContent = s.mq135_voc_ppm.toFixed(3);
-  const vocLiveValue = document.getElementById('vocLiveValue');
-  if (vocLiveValue) vocLiveValue.textContent = `VOC: ${s.mq135_voc_ppm.toFixed(3)} PPM`;
+  setText('subCO', s.mq7_co_ppm.toFixed(1));
+  setText('subVOC', s.mq135_voc_ppm.toFixed(3));
+  setText('vocLiveValue', `VOC: ${s.mq135_voc_ppm.toFixed(3)} PPM`);
 
   const statusEl = document.getElementById('kpiStatusValue');
   const pillEl = document.getElementById('kpiStatusPill');
@@ -1033,111 +1092,210 @@ function updateDashboardUI(latest, history) {
     alertDot.classList.toggle('hidden', !statusMeta.alert);
   }
 
-  document.getElementById('kpiActiveCount').textContent = '6';
-  document.getElementById('kpiActivePct').textContent = '100%';
+  setText('kpiActiveCount', '6');
+  setText('kpiActivePct', '100%');
   const healthBadge = document.getElementById('kpiSensorHealthBadge');
-  healthBadge.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
-  healthBadge.textContent = 'Semua Sensor Aktif';
+  if (healthBadge) {
+    healthBadge.className = 'inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700';
+    healthBadge.textContent = 'Semua Sensor Aktif';
+  }
 
-  const ppmCandidates = [
-    { name: 'MQ-2 (Asap)', val: s.mq2_asap_ppm },
-    { name: 'MQ-135 (VOC)', val: s.mq135_voc_ppm },
-    { name: 'MQ-7 (CO)', val: s.mq7_co_ppm },
-    { name: 'MQ-9 (HC)', val: s.mq9_hidrokarbon_ppm },
-    { name: 'MQ-4 (CH4)', val: s.mq4_metana_ppm }
-  ];
-  const peak = ppmCandidates.reduce((a, b) => (b.val > a.val ? b : a));
-  document.getElementById('kpiPeakVal').textContent = peak.val.toFixed(1);
-  document.getElementById('kpiPeakSensor').textContent = `Dominan: ${peak.name}`;
-  document.getElementById('subAlc').textContent = s.mq3_alkohol_mgl.toFixed(3);
-  document.getElementById('subCH4').textContent = s.mq4_metana_ppm.toFixed(1);
+  const dominant = SENSORS_META.reduce((best, meta) => {
+    const val = s[meta.key] || 0;
+    const ratio = val / meta.danger;
+    return ratio > best.ratio ? { meta, val, ratio } : best;
+  }, { meta: SENSORS_META[0], val: s[SENSORS_META[0].key] || 0, ratio: -1 });
+
+  setText('kpiPeakVal', dominant.val.toFixed(dominant.meta.dec));
+  setText('kpiPeakUnit', dominant.meta.unit);
+  setText('kpiPeakSensor', `Dominan: ${dominant.meta.code} (${dominant.meta.name})`);
+  setText('subAlc', s.mq3_alkohol_mgl.toFixed(3));
+  setText('subCH4', s.mq4_metana_ppm.toFixed(1));
 
   const safeHistory = Array.isArray(history) ? history : [];
-  document.getElementById('kpiPacketCount').textContent = safeHistory.length;
-  document.getElementById('subLPG').textContent = s.mq2_asap_ppm.toFixed(1);
-  document.getElementById('subHC').textContent = s.mq9_hidrokarbon_ppm.toFixed(1);
-
-  const subSessionSamples = document.getElementById('subSessionSamples');
-  if (subSessionSamples) subSessionSamples.textContent = String(safeHistory.length);
-  const subSessionSource = document.getElementById('subSessionSource');
-  if (subSessionSource) subSessionSource.textContent = statusMeta.label;
+  setText('kpiPacketCount', String(safeHistory.length));
+  setText('subLPG', s.mq2_asap_ppm.toFixed(1));
+  setText('subHC', s.mq9_hidrokarbon_ppm.toFixed(1));
+  setText('subSessionSamples', String(safeHistory.length));
+  setText('subSessionSource', statusMeta.label);
 
   renderSensorCards(s);
 }
 
+function getValidLiveReadings(historyList) {
+  return (Array.isArray(historyList) ? historyList : []).filter(item => item && item.sensors);
+}
+
+function recomputeLiveSelection(historyList) {
+  const valid = getValidLiveReadings(historyList);
+  const validKeys = new Set(valid.map(makeReadingKey));
+
+  if (liveSelection.mode === 'all') {
+    liveSelection.keys = validKeys;
+    return valid;
+  }
+
+  if (liveSelection.mode === '5m' || liveSelection.mode === '15m') {
+    const minutes = liveSelection.mode === '5m' ? 5 : 15;
+    const refMs = getLatestTimestampMs(valid);
+    liveSelection.keys = new Set(
+      valid
+        .filter(item => isWithinLastMinutes(item.timestamp, refMs, minutes))
+        .map(makeReadingKey)
+    );
+    return valid;
+  }
+
+  liveSelection.keys = new Set(
+    Array.from(liveSelection.keys).filter(key => validKeys.has(key))
+  );
+  return valid;
+}
+
+function syncLiveSelectionUI(totalCount) {
+  const selectedCount = liveSelection.keys.size;
+  const selectAllEl = document.getElementById('liveSelectAll');
+  if (selectAllEl) {
+    selectAllEl.checked = totalCount > 0 && selectedCount === totalCount;
+    selectAllEl.indeterminate = selectedCount > 0 && selectedCount < totalCount;
+  }
+
+  const exportBtn = document.getElementById('btnExportLiveCSV');
+  if (exportBtn) {
+    exportBtn.textContent = `Export CSV (${selectedCount})`;
+    exportBtn.disabled = selectedCount === 0;
+  }
+
+  updatePresetButtons(
+    'livePreset',
+    liveSelection.mode,
+    'px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs transition',
+    'px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition'
+  );
+}
+
+function selectLivePreset(mode) {
+  liveSelection.mode = mode;
+  updateLogsAndActivities(cachedHistory);
+}
+
+function toggleSelectAllLive(checked) {
+  const valid = getValidLiveReadings(cachedHistory);
+  if (checked) {
+    liveSelection.mode = 'all';
+    liveSelection.keys = new Set(valid.map(makeReadingKey));
+  } else {
+    liveSelection.mode = 'custom';
+    liveSelection.keys = new Set();
+  }
+  document.querySelectorAll('#logsTableBody input[data-live-key]').forEach(cb => {
+    cb.checked = checked;
+  });
+  syncLiveSelectionUI(valid.length);
+}
+
+function toggleLiveRowSelection(key, checked) {
+  liveSelection.mode = 'custom';
+  if (checked) liveSelection.keys.add(key);
+  else liveSelection.keys.delete(key);
+  syncLiveSelectionUI(getValidLiveReadings(cachedHistory).length);
+}
+
 function updateLogsAndActivities(history) {
-  const reversed = (Array.isArray(history) ? history : []).slice().reverse();
+  const reversed = getValidLiveReadings(history).slice().reverse();
+  const actEl = document.getElementById('recentActivityList');
+  const logsEl = document.getElementById('logsTableBody');
+
+  recomputeLiveSelection(history);
 
   if (reversed.length === 0) {
-    document.getElementById('recentActivityList').innerHTML = `
-      <div class="text-center py-10 text-xs text-slate-400">
-        Belum ada aktivitas sensor yang tercatat.
-      </div>
-    `;
-    document.getElementById('logsTableBody').innerHTML = `
-      <tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
-    `;
+    if (actEl) {
+      actEl.innerHTML = `
+        <div class="text-center py-10 text-xs text-slate-400">
+          Belum ada aktivitas sensor yang tercatat.
+        </div>
+      `;
+    }
+    if (logsEl) {
+      logsEl.innerHTML = `
+        <tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
+      `;
+    }
+    syncLiveSelectionUI(0);
     return;
   }
 
-  const actHtml = reversed.slice(0, 6).map(item => {
-    if (!item || !item.sensors) return '';
-    const statusKey = resolveReadingStatus(item);
-    let dotColor = 'bg-emerald-500';
-    let title = `Pembacaan Normal (${escapeHtml(item.device)})`;
-    if (statusKey === 'BAHAYA') {
-      dotColor = 'bg-rose-500';
-      title = 'Peringatan Bahaya: Gas Tinggi!';
-    } else if (statusKey === 'WASPADA') {
-      dotColor = 'bg-amber-500';
-      title = 'Waspada: Udara Kabin Menurun';
-    }
-    const timeStr = formatTimeOnly(item.timestamp);
-    const summaryCo = Number(item.sensors.mq7_co_ppm || 0);
-    const summaryVoc = Number(item.sensors.mq135_voc_ppm || 0);
-    const summary = `CO: ${summaryCo.toFixed(1)} ppm • VOC: ${summaryVoc.toFixed(3)} ppm`;
+  if (actEl) {
+    actEl.innerHTML = reversed.slice(0, 6).map(item => {
+      if (!item || !item.sensors) return '';
+      const statusKey = resolveReadingStatus(item);
+      let dotColor = 'bg-emerald-500';
+      let title = `Pembacaan Normal (${escapeHtml(item.device)})`;
+      if (statusKey === 'BAHAYA') {
+        dotColor = 'bg-rose-500';
+        title = 'Peringatan Bahaya: Gas Tinggi!';
+      } else if (statusKey === 'WASPADA') {
+        dotColor = 'bg-amber-500';
+        title = 'Waspada: Udara Kabin Menurun';
+      }
+      const timeStr = formatTimeOnly(item.timestamp);
+      const summaryCo = Number(item.sensors.mq7_co_ppm || 0);
+      const summaryVoc = Number(item.sensors.mq135_voc_ppm || 0);
+      const summary = `CO: ${summaryCo.toFixed(1)} ppm • VOC: ${summaryVoc.toFixed(3)} ppm`;
 
-    return `
-      <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
-        <div class="flex items-start gap-3 min-w-0">
-          <span class="w-2.5 h-2.5 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
-          <div class="min-w-0">
-            <p class="text-xs font-bold text-slate-800 truncate">${title}</p>
-            <p class="text-[11px] text-slate-400 truncate mt-0.5 mono">${summary}</p>
+      return `
+        <div class="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 last:border-0">
+          <div class="flex items-start gap-3 min-w-0">
+            <span class="w-2.5 h-2.5 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${title}</p>
+              <p class="text-[11px] text-slate-400 truncate mt-0.5 mono">${summary}</p>
+            </div>
           </div>
+          <span class="text-[11px] text-slate-400 mono shrink-0">${timeStr}</span>
         </div>
-        <span class="text-[11px] text-slate-400 mono shrink-0">${timeStr}</span>
-      </div>
-    `;
-  }).join('');
+      `;
+    }).join('');
+  }
 
-  document.getElementById('recentActivityList').innerHTML = actHtml;
+  if (logsEl) {
+    logsEl.innerHTML = reversed.map(item => {
+      const key = makeReadingKey(item);
+      const checkedAttr = liveSelection.keys.has(key) ? 'checked' : '';
+      const statusKey = resolveReadingStatus(item);
+      const badge = statusKey === 'BAHAYA'
+        ? 'bg-rose-50 text-rose-700'
+        : statusKey === 'WASPADA'
+        ? 'bg-amber-50 text-amber-700'
+        : 'bg-emerald-50 text-emerald-700';
 
-  const tableHtml = reversed.map(item => {
-    if (!item || !item.sensors) return '';
-    const statusKey = resolveReadingStatus(item);
-    const badge = statusKey === 'BAHAYA'
-      ? 'bg-rose-50 text-rose-700'
-      : statusKey === 'WASPADA'
-      ? 'bg-amber-50 text-amber-700'
-      : 'bg-emerald-50 text-emerald-700';
+      return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-4">
+            <input
+              type="checkbox"
+              data-live-key="${escapeHtml(key)}"
+              ${checkedAttr}
+              onchange="toggleLiveRowSelection(this.dataset.liveKey, this.checked)"
+              aria-label="Pilih baris ${escapeHtml(formatTimeOnly(item.timestamp))}"
+              class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+            />
+          </td>
+          <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
+          <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
+        </tr>
+      `;
+    }).join('');
+  }
 
-    return `
-      <tr class="hover:bg-slate-50">
-        <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${formatTimeOnly(item.timestamp)}</td>
-        <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device)}</td>
-        <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
-        <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
-      </tr>
-    `;
-  }).join('');
-
-  document.getElementById('logsTableBody').innerHTML = tableHtml;
+  syncLiveSelectionUI(reversed.length);
 }
 
 // ==================== RIWAYAT SESI & DETAIL ====================
@@ -1161,23 +1319,74 @@ async function fetchSessions() {
   updateSessionUI();
 }
 
+function syncSessionsListSelectionUI() {
+  const validIds = new Set(savedSessions.map(s => s.id));
+  for (const id of Array.from(selectedSessionIds)) {
+    if (!validIds.has(id)) selectedSessionIds.delete(id);
+  }
+
+  const total = savedSessions.length;
+  const count = selectedSessionIds.size;
+
+  const selectAllEl = document.getElementById('sessionsListSelectAll');
+  if (selectAllEl) {
+    selectAllEl.checked = total > 0 && count === total;
+    selectAllEl.indeterminate = count > 0 && count < total;
+  }
+
+  const batchBtn = document.getElementById('btnExportSessionsBatch');
+  if (batchBtn) {
+    batchBtn.textContent = `Export CSV (${count})`;
+    batchBtn.disabled = count === 0;
+  }
+}
+
+function toggleSelectAllSessionsList(checked) {
+  selectedSessionIds.clear();
+  if (checked) {
+    savedSessions.forEach(s => selectedSessionIds.add(s.id));
+  }
+  document.querySelectorAll('#sessionsTableBody input[data-session-id]').forEach(cb => {
+    cb.checked = checked;
+  });
+  syncSessionsListSelectionUI();
+}
+
+function toggleSessionListSelection(sessionId, checked) {
+  if (checked) selectedSessionIds.add(sessionId);
+  else selectedSessionIds.delete(sessionId);
+  syncSessionsListSelectionUI();
+}
+
 function renderSessionsTable() {
   const tbody = document.getElementById('sessionsTableBody');
   if (!tbody) return;
 
   if (!savedSessions.length) {
-    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>';
+    syncSessionsListSelectionUI();
     return;
   }
 
   tbody.innerHTML = savedSessions.map(session => {
     const isSelected = session.id === selectedSessionId;
+    const isChecked = selectedSessionIds.has(session.id) ? 'checked' : '';
     const sourceBadge = session.source === 'imported'
       ? '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700">Import</span>'
       : '<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700">Rekaman</span>';
 
     return `
       <tr class="${isSelected ? 'bg-blue-50/50' : 'hover:bg-slate-50'} transition">
+        <td class="py-3 px-4">
+          <input
+            type="checkbox"
+            data-session-id="${escapeHtml(session.id)}"
+            ${isChecked}
+            onchange="toggleSessionListSelection(this.dataset.sessionId, this.checked)"
+            aria-label="Pilih sesi ${escapeHtml(session.name)}"
+            class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+          />
+        </td>
         <td class="py-3 px-4 font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(session.name)}</td>
         <td class="py-3 px-4 whitespace-nowrap">${sourceBadge}</td>
         <td class="py-3 px-4 mono text-slate-600 whitespace-nowrap">${escapeHtml(session.device || 'CABIN_NOSE_V4')}</td>
@@ -1187,13 +1396,99 @@ function renderSessionsTable() {
         <td class="py-3 px-4 whitespace-nowrap text-right">
           <div class="inline-flex items-center gap-1.5">
             <button type="button" onclick="viewSessionDetail('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] transition">Detail</button>
-            <button type="button" onclick="exportSessionCSV('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] transition">Export CSV</button>
             <button type="button" onclick="deleteSession('${escapeHtml(session.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-semibold text-[11px] transition">Hapus</button>
           </div>
         </td>
       </tr>
     `;
   }).join('');
+
+  syncSessionsListSelectionUI();
+}
+
+function getValidSessionReadings(session) {
+  return (Array.isArray(session?.readings) ? session.readings : []).filter(item => item && item.sensors);
+}
+
+function recomputeSessionSelection(readings) {
+  if (sessionSelection.mode === 'all') {
+    sessionSelection.indices = new Set(readings.map((_, idx) => idx));
+    return;
+  }
+
+  if (sessionSelection.mode === '5m' || sessionSelection.mode === '15m') {
+    const minutes = sessionSelection.mode === '5m' ? 5 : 15;
+    const refMs = getLatestTimestampMs(readings);
+    sessionSelection.indices = new Set(
+      readings
+        .map((item, idx) => (isWithinLastMinutes(item.timestamp, refMs, minutes) ? idx : -1))
+        .filter(idx => idx >= 0)
+    );
+    return;
+  }
+
+  sessionSelection.indices = new Set(
+    Array.from(sessionSelection.indices).filter(idx => idx >= 0 && idx < readings.length)
+  );
+}
+
+function syncSessionSelectionUI(totalCount) {
+  const selectedCount = sessionSelection.indices.size;
+  const selectAllEl = document.getElementById('sessionSelectAll');
+  if (selectAllEl) {
+    selectAllEl.checked = totalCount > 0 && selectedCount === totalCount;
+    selectAllEl.indeterminate = selectedCount > 0 && selectedCount < totalCount;
+  }
+
+  const exportBtn = document.getElementById('btnExportSelectedSession');
+  if (exportBtn) {
+    exportBtn.textContent = `Export CSV (${selectedCount})`;
+    exportBtn.disabled = selectedCount === 0;
+  }
+
+  updatePresetButtons(
+    'sessionPreset',
+    sessionSelection.mode,
+    'px-2 py-1 rounded-md bg-blue-600 text-white transition',
+    'px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition'
+  );
+}
+
+function selectSessionPreset(mode) {
+  const session = savedSessions.find(item => item.id === selectedSessionId);
+  if (!session) return;
+  const readings = getValidSessionReadings(session);
+  sessionSelection.mode = mode;
+  recomputeSessionSelection(readings);
+  document.querySelectorAll('#sessionDetailTableBody input[data-session-idx]').forEach(cb => {
+    cb.checked = sessionSelection.indices.has(Number(cb.dataset.sessionIdx));
+  });
+  syncSessionSelectionUI(readings.length);
+}
+
+function toggleSelectAllSession(checked) {
+  const session = savedSessions.find(item => item.id === selectedSessionId);
+  const readings = getValidSessionReadings(session);
+  if (checked) {
+    sessionSelection.mode = 'all';
+    sessionSelection.indices = new Set(readings.map((_, idx) => idx));
+  } else {
+    sessionSelection.mode = 'custom';
+    sessionSelection.indices = new Set();
+  }
+  document.querySelectorAll('#sessionDetailTableBody input[data-session-idx]').forEach(cb => {
+    cb.checked = checked;
+  });
+  syncSessionSelectionUI(readings.length);
+}
+
+function toggleSessionRowSelection(idx, checked) {
+  const session = savedSessions.find(item => item.id === selectedSessionId);
+  const totalCount = getValidSessionReadings(session).length;
+  sessionSelection.mode = 'custom';
+  if (checked) sessionSelection.indices.add(idx);
+  else sessionSelection.indices.delete(idx);
+  syncSessionSelectionUI(totalCount);
 }
 
 function viewSessionDetail(sessionId) {
@@ -1202,6 +1497,7 @@ function viewSessionDetail(sessionId) {
   if (!session || !panel) return;
 
   selectedSessionId = session.id;
+  sessionSelection.mode = 'all';
   renderSessionsTable();
 
   document.getElementById('sessionDetailTitle').textContent = session.name;
@@ -1235,32 +1531,46 @@ function viewSessionDetail(sessionId) {
   }).join('');
 
   const detailBody = document.getElementById('sessionDetailTableBody');
-  const detailReadings = (Array.isArray(session.readings) ? session.readings : []).filter(
-    item => item && item.sensors
-  );
-  detailBody.innerHTML = detailReadings.map((item, idx) => {
-    const statusKey = resolveReadingStatus(item);
-    const badge = statusKey === 'BAHAYA'
-      ? 'bg-rose-50 text-rose-700'
-      : statusKey === 'WASPADA'
-      ? 'bg-amber-50 text-amber-700'
-      : 'bg-emerald-50 text-emerald-700';
-    return `
-    <tr class="hover:bg-slate-50">
-      <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
-      <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
-      <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
-      <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badge}">${statusKey}</span></td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
-      <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
-    </tr>
-    `;
-  }).join('');
+  const detailReadings = getValidSessionReadings(session);
+  recomputeSessionSelection(detailReadings);
 
+  detailBody.innerHTML = detailReadings.length
+    ? detailReadings.map((item, idx) => {
+        const checkedAttr = sessionSelection.indices.has(idx) ? 'checked' : '';
+        const statusKey = resolveReadingStatus(item);
+        const badgeClass = statusKey === 'BAHAYA'
+          ? 'bg-rose-50 text-rose-700'
+          : statusKey === 'WASPADA'
+          ? 'bg-amber-50 text-amber-700'
+          : 'bg-emerald-50 text-emerald-700';
+        return `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-4">
+            <input
+              type="checkbox"
+              data-session-idx="${idx}"
+              ${checkedAttr}
+              onchange="toggleSessionRowSelection(Number(this.dataset.sessionIdx), this.checked)"
+              aria-label="Pilih sampel sesi #${idx + 1}"
+              class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+            />
+          </td>
+          <td class="py-2.5 px-4 text-slate-400">${idx + 1}</td>
+          <td class="py-2.5 px-4 text-slate-500 whitespace-nowrap">${escapeHtml(formatDateTime(item.timestamp))}</td>
+          <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${escapeHtml(item.device || session.device || 'CABIN_NOSE_V4')}</td>
+          <td class="py-2.5 px-4"><span class="px-2 py-0.5 rounded font-bold text-[11px] ${badgeClass}">${statusKey}</span></td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq2_asap_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq3_alkohol_mgl || 0).toFixed(3)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq135_voc_ppm || 0).toFixed(3)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq7_co_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq9_hidrokarbon_ppm || 0).toFixed(1)}</td>
+          <td class="py-2.5 px-4">${Number(item.sensors.mq4_metana_ppm || 0).toFixed(1)}</td>
+        </tr>
+        `;
+      }).join('')
+    : '<tr><td colspan="11" class="py-8 text-center text-slate-400">Tidak ada pembacaan valid pada sesi ini.</td></tr>';
+
+  syncSessionSelectionUI(detailReadings.length);
   panel.classList.remove('hidden');
   renderSessionDetailChart(session);
   panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1372,6 +1682,8 @@ function renderSessionDetailChart(session) {
 
 function closeSessionDetail() {
   selectedSessionId = null;
+  sessionSelection.mode = 'all';
+  sessionSelection.indices.clear();
   const panel = document.getElementById('sessionDetailPanel');
   if (panel) panel.classList.add('hidden');
   if (sessionDetailChart) {
@@ -1693,20 +2005,27 @@ function switchTab(tabName) {
   document.getElementById('pageTitle').textContent = titles[tabName];
 }
 
-function buildReadingsCsv(readings) {
-  const headers = ['Timestamp,Device,Fase,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM'];
-  const rows = readings.map(r => [
-    `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
-    `"${String(r.device ?? 'CABIN_NOSE_V4').replace(/"/g, '""')}"`,
-    `"${String(r.fase ?? 'idle').replace(/"/g, '""')}"`,
-    resolveReadingStatus(r),
-    r.sensors.mq2_asap_ppm,
-    r.sensors.mq3_alkohol_mgl,
-    r.sensors.mq135_voc_ppm,
-    r.sensors.mq7_co_ppm,
-    r.sensors.mq9_hidrokarbon_ppm,
-    r.sensors.mq4_metana_ppm
-  ].join(','));
+function buildReadingsCsv(readings, includeSessionCol = false) {
+  const baseHeader = 'Timestamp,Device,Fase,Status,MQ2_Asap_PPM,MQ3_Alkohol_mgL,MQ135_VOC_PPM,MQ7_CO_PPM,MQ9_Hidrokarbon_PPM,MQ4_Metana_PPM';
+  const headers = [includeSessionCol ? `Session,${baseHeader}` : baseHeader];
+  const rows = readings.map(r => {
+    const cols = [
+      `"${String(r.timestamp ?? '').replace(/"/g, '""')}"`,
+      `"${String(r.device ?? 'CABIN_NOSE_V4').replace(/"/g, '""')}"`,
+      `"${String(r.fase ?? 'idle').replace(/"/g, '""')}"`,
+      resolveReadingStatus(r),
+      r.sensors.mq2_asap_ppm,
+      r.sensors.mq3_alkohol_mgl,
+      r.sensors.mq135_voc_ppm,
+      r.sensors.mq7_co_ppm,
+      r.sensors.mq9_hidrokarbon_ppm,
+      r.sensors.mq4_metana_ppm
+    ];
+    if (includeSessionCol) {
+      cols.unshift(`"${String(r._sessionName ?? '').replace(/"/g, '""')}"`);
+    }
+    return cols.join(',');
+  });
   return headers.concat(rows).join('\n');
 }
 
@@ -1729,21 +2048,30 @@ function sanitizeFilePart(text) {
 }
 
 function exportCSV() {
-  if (!cachedHistory.length) {
+  const valid = getValidLiveReadings(cachedHistory);
+  if (!valid.length) {
     alert('Belum ada data sensor untuk diunduh.');
     return;
   }
-  const csvContent = buildReadingsCsv(cachedHistory);
+  const selected = valid.filter(r => liveSelection.keys.has(makeReadingKey(r)));
+  if (!selected.length) {
+    alert('Pilih minimal 1 baris data untuk diekspor.');
+    return;
+  }
+  const csvContent = buildReadingsCsv(selected);
   downloadCsvFile(csvContent, `CabinNose_Live_${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
-function exportSessionCSV(sessionId) {
+function exportSessionCSV(sessionId, readingsOverride = null) {
   const session = savedSessions.find(item => item.id === sessionId);
-  if (!session || !session.readings.length) {
+  const readings = Array.isArray(readingsOverride)
+    ? readingsOverride
+    : getValidSessionReadings(session);
+  if (!session || !readings.length) {
     alert('Data sesi tidak tersedia untuk diunduh.');
     return;
   }
-  const csvContent = buildReadingsCsv(session.readings);
+  const csvContent = buildReadingsCsv(readings);
   const datePart = (session.startedAt || new Date().toISOString()).slice(0, 10);
   downloadCsvFile(csvContent, `CabinNose_${sanitizeFilePart(session.name)}_${datePart}.csv`);
 }
@@ -1753,13 +2081,49 @@ function exportSelectedSessionCSV() {
     alert('Pilih sesi terlebih dahulu.');
     return;
   }
-  exportSessionCSV(selectedSessionId);
+  const session = savedSessions.find(item => item.id === selectedSessionId);
+  const validReadings = getValidSessionReadings(session);
+  const selected = validReadings.filter((_, idx) => sessionSelection.indices.has(idx));
+  if (!selected.length) {
+    alert('Pilih minimal 1 baris data sesi untuk diekspor.');
+    return;
+  }
+  exportSessionCSV(selectedSessionId, selected);
+}
+
+function exportSelectedSessionsListCSV() {
+  const chosen = savedSessions.filter(s => selectedSessionIds.has(s.id));
+  if (!chosen.length) {
+    alert('Pilih minimal 1 sesi untuk diekspor.');
+    return;
+  }
+  if (chosen.length === 1) {
+    exportSessionCSV(chosen[0].id);
+    return;
+  }
+
+  const merged = [];
+  for (const session of chosen) {
+    for (const r of getValidSessionReadings(session)) {
+      merged.push({ ...r, _sessionName: session.name });
+    }
+  }
+  if (!merged.length) {
+    alert('Sesi yang dipilih tidak memiliki data sensor.');
+    return;
+  }
+  const csvContent = buildReadingsCsv(merged, true);
+  downloadCsvFile(csvContent, `CabinNose_${chosen.length}_Sesi_${new Date().toISOString().slice(0, 10)}.csv`);
 }
 
 async function resetData() {
+  if (!confirm('Reset semua data pembacaan live di server?')) {
+    return;
+  }
   const base = getApiBase();
   try {
-    await fetch(`${base}/api/cabin-nose/reset`, { method: 'DELETE' });
+    const res = await fetch(`${base}/api/cabin-nose/reset`, { method: 'DELETE' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     location.reload();
   } catch (err) {
     alert('Gagal mereset data.');
@@ -1781,6 +2145,13 @@ renderSensorCards({});
 updateSessionUI();
 fetchSessions();
 fetchDashboardData();
+
+const initialHash = window.location.hash.replace('#', '');
+if (initialHash === 'sensors') {
+  switchTab('sensors');
+} else if (initialHash === 'logs') {
+  switchTab('logs');
+}
 
 // setTimeout berantai: interval berikutnya baru dijadwalkan setelah request selesai,
 // sehingga saat jaringan lambat tidak terjadi penumpukan request yang saling menimpa.

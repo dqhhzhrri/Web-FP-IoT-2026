@@ -21,16 +21,8 @@
 </head>
 <body class="min-h-screen flex bg-[#f4f6f9] text-slate-800 antialiased">
 
-  <!-- ==================== SIDEBAR KIRI ==================== -->
-  <!-- Backdrop Gelap untuk Mobile Sidebar -->
-  <div
-    id="sidebarBackdrop"
-    onclick="toggleMobileSidebar(false)"
-    class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-30 hidden md:hidden"
-  ></div>
-
   <!-- ==================== SIDEBAR KIRI (Desktop + Mobile Drawer) ==================== -->
-  <<!-- Backdrop Gelap untuk Mobile Sidebar -->
+  <!-- Backdrop Gelap untuk Mobile Sidebar -->
   <div
     id="sidebarBackdrop"
     onclick="window.toggleMobileSidebar(false)"
@@ -93,10 +85,6 @@
     <!-- Bottom Menu -->
     <div class="p-4 border-t border-slate-100 space-y-1">
       <p class="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Kontrol Data</p>
-      <button onclick="exportCSV()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        Export CSV
-      </button>
       <button onclick="resetData()" class="w-full flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 transition">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
         Reset Data
@@ -107,7 +95,6 @@
   <!-- ==================== AREA KONTEN KANAN ==================== -->
   <div class="flex-1 flex flex-col min-w-0">
 
-    <!-- TOP BAR -->
     <!-- TOP BAR -->
     <header class="h-16 bg-white border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20">
       <div class="flex items-center gap-2.5 sm:gap-3">
@@ -143,18 +130,6 @@
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 2v14m0 0l-3-3m3 3l3-3M7 10V7a2 2 0 012-2h6a2 2 0 012 2v3M5 20h14" />
           </svg>
           <span id="usbBtnText">Hubungkan USB</span>
-        </button>
-
-        <!-- Search Sensor -->
-        <div class="relative hidden sm:block">
-          <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-          <input id="searchInput" onkeyup="filterSensors()" type="text" placeholder="Cari sensor (MQ-7, CO, Asap)..." class="pl-9 pr-4 py-1.5 bg-slate-100/80 border border-transparent focus:border-blue-500 focus:bg-white rounded-xl text-xs w-60 outline-none transition" />
-        </div>
-
-        <!-- Notifikasi Lonceng -->
-        <button onclick="switchTab('logs')" class="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50 relative" title="Lihat Riwayat">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-          <span id="alertIndicator" class="hidden w-2 h-2 rounded-full bg-rose-500 absolute top-2 right-2"></span>
         </button>
 
         <!-- Avatar User & Dropdown Keluar -->
@@ -198,256 +173,115 @@
     </header>
 
     <!-- MAIN BODY -->
-    <main class="p-4 sm:p-6 max-w-[1400px] w-full mx-auto space-y-5 sm:space-y-6">
-
-      <!-- WELCOME HEADER + ACTION BUTTONS -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Welcome back to Cabin Nose!</h1>
-          <p class="text-xs text-slate-500 mt-0.5">Pemantauan kualitas udara kabin mobil secara real-time dari sensor E-Nose</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-          <div class="px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 flex items-center gap-2 shadow-2xs">
-            <span>Update Terakhir</span>
-            <span class="text-slate-300">|</span>
-            <span id="lastSyncClock" class="mono text-blue-600">--:--:--</span>
-          </div>
-          <button onclick="exportCSV()" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold flex items-center gap-2 shadow-sm shadow-blue-600/20 transition">
-            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-            Export CSV
-          </button>
-        </div>
-      </div>
+    <main class="p-3.5 sm:p-5 max-w-[1400px] w-full mx-auto space-y-4">
 
       <!-- ==================== SECTION: OVERVIEW ==================== -->
-      <div id="section-overview" class="space-y-5 sm:space-y-6">
+      <div id="section-overview" class="space-y-4">
 
-        <!-- PANEL KONTROL SESI PEREKAMAN -->
-        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <div class="flex flex-wrap items-center gap-2">
-              <h3 class="text-sm font-bold text-slate-900">Kontrol Sesi Perekaman</h3>
-              <span id="sessionStateBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
-                <span id="sessionStateDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
-                <span id="sessionStateText">Belum Dimulai</span>
-              </span>
-            </div>
-            <p class="text-xs text-slate-500">Hubungkan kabel daya/USB lalu tekan <strong>Start</strong> untuk merekam data sensor ke dalam sesi, <strong>Pause</strong> untuk menjeda, dan <strong>Stop</strong> untuk menyimpan ke riwayat.</p>
-          </div>
+        <!-- BARIS ATAS: STATUS KABIN + KONTROL SESI RINGKAS -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-          <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
-            <input
-              id="sessionNameInput"
-              type="text"
-              placeholder="Nama sesi (opsional)..."
-              class="px-3 py-2 bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-xs w-48 outline-none transition"
-            />
-            <div class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 mono flex items-center gap-2">
-              <span id="sessionTimerDisplay">00:00:00</span>
-              <span class="text-slate-300">|</span>
-              <span><strong id="sessionSampleCount">0</strong> sampel</span>
-            </div>
-            <button
-              id="btnSessionStart"
-              type="button"
-              onclick="startSession()"
-              class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition"
-            >
-              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
-              <span id="btnSessionStartText">Start</span>
-            </button>
-            <button
-              id="btnSessionPause"
-              type="button"
-              onclick="pauseSession()"
-              disabled
-              class="px-3.5 py-2 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition"
-            >
-              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
-              Pause
-            </button>
-            <button
-              id="btnSessionStop"
-              type="button"
-              onclick="stopSession()"
-              disabled
-              class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-2xs transition"
-            >
-              <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
-              Stop &amp; Simpan
-            </button>
-          </div>
-        </div>
-
-        <!-- 4 TOP SUMMARY CARDS -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-
-          <!-- Card: Status Kualitas Udara Kabin -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
+          <!-- Status Kualitas Udara Kabin -->
+          <div class="lg:col-span-5 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <div class="flex items-center gap-1.5 font-semibold">
                 <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Cabin Air Status</span>
+                <span>Status Udara Kabin</span>
               </div>
-              <span class="text-slate-400 text-xs">⋮</span>
+              <span class="mono text-[11px] text-slate-400">Update <strong id="lastSyncClock" class="text-slate-600">--:--:--</strong></span>
             </div>
-            <div class="my-3">
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-baseline gap-2">
-                <span id="kpiStatusValue" class="text-2xl font-extrabold text-slate-900">MENUNGGU</span>
+                <span id="kpiStatusValue" class="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-none">MENUNGGU</span>
                 <span id="kpiStatusArrow" class="text-xs font-bold text-slate-400">●</span>
               </div>
-              <span id="kpiStatusPill" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
+              <span id="kpiStatusPill" class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
                 Belum ada pembacaan sensor
               </span>
             </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>CO: <strong id="subCO" class="text-slate-800">0.0</strong> ppm</span>
-              <span>VOC: <strong id="subVOC" class="text-slate-800">0.000</strong> ppm</span>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
+              <span id="kpiPeakSensor" class="truncate">Dominan: Belum ada</span>
+              <span class="shrink-0 font-semibold text-slate-800"><strong id="kpiPeakVal">0.0</strong> <span id="kpiPeakUnit" class="font-normal text-slate-400">PPM</span></span>
             </div>
           </div>
 
-          <!-- Card 1: Sesi Perekaman -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                <span>Sesi Perekaman</span>
+          <!-- Kontrol Sesi Perekaman (Ringkas) -->
+          <div class="lg:col-span-7 bg-white rounded-2xl p-4 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 class="text-xs font-bold text-slate-800">Sesi Perekaman</h3>
+                <span id="sessionStateBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">
+                  <span id="sessionStateDot" class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                  <span id="sessionStateText">Belum Dimulai</span>
+                </span>
               </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-2">
-                <span id="kpiSessionState" class="text-2xl font-extrabold text-slate-900">SIAP</span>
-                <span id="kpiSessionDuration" class="text-xs font-bold text-slate-400 mono">00:00:00</span>
+              <div class="text-xs font-semibold text-slate-700 mono flex items-center gap-1.5">
+                <span id="sessionTimerDisplay">00:00:00</span>
+                <span class="text-slate-300">|</span>
+                <span><strong id="sessionSampleCount">0</strong> sampel</span>
               </div>
-              <span id="kpiSessionPill" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">
-                Tekan Start untuk mulai merekam
-              </span>
             </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>Sampel tersimpan: <strong id="subSessionSamples" class="text-slate-800">0</strong></span>
-              <span>Status: <strong id="subSessionSource" class="text-slate-800">-</strong></span>
-            </div>
-          </div>
 
-          <!-- Card 2: Active Sensor Array -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                <span>Active MQ Sensors</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline justify-between">
-                <div>
-                  <span id="kpiActiveCount" class="text-2xl font-extrabold text-slate-900">0</span>
-                  <span class="text-sm font-semibold text-slate-400">/6</span>
-                </div>
-                <span id="kpiActivePct" class="text-xs font-bold text-slate-700 mono">0%</span>
-              </div>
-              <span id="kpiSensorHealthBadge" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-50 text-amber-600">
-                Standby Mode
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>ADS1: S1–S4</span>
-              <span>ADS2: S5–S6</span>
-            </div>
-          </div>
-
-          <!-- Card 3: Peak Gas Concentration -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
-                <span>Highest Gas Reading</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-1.5">
-                <span id="kpiPeakVal" class="text-2xl font-extrabold text-slate-900 mono">0.0</span>
-                <span class="text-xs font-semibold text-slate-500">PPM</span>
-              </div>
-              <span id="kpiPeakSensor" class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-600">
-                Dominan: Belum ada
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>ALC: <strong id="subAlc" class="text-slate-800">0.000</strong> mg/L</span>
-              <span>CH4: <strong id="subCH4" class="text-slate-800">0.0</strong> ppm</span>
-            </div>
-          </div>
-
-          <!-- Card 4: Data Samples -->
-          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex items-center justify-between text-slate-500">
-              <div class="flex items-center gap-2 text-xs font-semibold">
-                <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.141 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"/></svg>
-                <span>Recorded Samples</span>
-              </div>
-              <span class="text-slate-400 text-xs">⋮</span>
-            </div>
-            <div class="my-3">
-              <div class="flex items-baseline gap-2">
-                <span id="kpiPacketCount" class="text-2xl font-extrabold text-slate-900 mono">0</span>
-                <span class="text-xs font-semibold text-slate-400">Sampel</span>
-              </div>
-              <span class="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-blue-50 text-blue-600">
-                Kapasitas 50 data terakhir
-              </span>
-            </div>
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500 mono">
-              <span>LPG: <strong id="subLPG" class="text-slate-800">0.0</strong></span>
-              <span>HC: <strong id="subHC" class="text-slate-800">0.0</strong></span>
+            <div class="flex flex-wrap items-center gap-2">
+              <input
+                id="sessionNameInput"
+                type="text"
+                placeholder="Nama sesi (opsional)..."
+                class="flex-1 min-w-[140px] px-3 py-1.5 bg-slate-50 border border-slate-200 focus:border-blue-500 focus:bg-white rounded-xl text-xs outline-none transition"
+              />
+              <button
+                id="btnSessionStart"
+                type="button"
+                onclick="startSession()"
+                class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              >
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span id="btnSessionStartText">Start</span>
+              </button>
+              <button
+                id="btnSessionPause"
+                type="button"
+                onclick="pauseSession()"
+                disabled
+                class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              >
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>
+                Pause
+              </button>
+              <button
+                id="btnSessionStop"
+                type="button"
+                onclick="stopSession()"
+                disabled
+                class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 transition"
+              >
+                <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+                Stop
+              </button>
             </div>
           </div>
         </div>
 
-        <!-- MIDDLE ROW: TREND CHART (LEFT 2/3) + RECENT ACTIVITIES (RIGHT 1/3) -->
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-          <!-- Grafik Tren Gas -->
-          <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-2xs flex flex-col justify-between">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <div>
-                <h3 class="text-base font-bold text-slate-900">Gas Concentration Trends</h3>
-                <p class="text-xs text-slate-500">Grafik pergerakan real-time 6 sensor MQ. MQ-3 dikali 100; MQ-135 memakai sumbu kanan sendiri agar nilai kecil tetap terlihat. <span id="vocLiveValue" class="font-semibold text-emerald-600 mono">VOC: --</span></p>
-              </div>
-              <span id="gasTrendSampleCount" class="text-xs font-semibold text-slate-500 bg-slate-100 px-3 py-1 rounded-lg">0 sampel terakhir</span>
+        <!-- GRAFIK TREN GAS + RINGKASAN GABUNGAN 6 SENSOR -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">Gas Concentration Trends</h3>
+              <p class="text-[11px] sm:text-xs text-slate-500">Real-time 6 sensor MQ (MQ-3 ×100 · MQ-135 sumbu kanan) · <span id="vocLiveValue" class="font-semibold text-emerald-600 mono">VOC: --</span></p>
             </div>
-
-            <div class="relative h-64 sm:h-72 w-full">
-              <canvas id="gasTrendChart"></canvas>
-            </div>
+            <span id="gasTrendSampleCount" class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">0 sampel terakhir</span>
           </div>
 
-          <!-- Recent Activities -->
-          <div class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200/80 shadow-2xs flex flex-col">
-            <div class="flex items-center justify-between mb-4">
-              <h3 class="text-base font-bold text-slate-900">Recent Activities</h3>
-              <button onclick="switchTab('logs')" class="text-xs font-semibold text-blue-600 hover:underline">View All &rsaquo;</button>
-            </div>
+          <!-- Ringkasan 6 Sensor Digabung (1 Strip Ringkas) -->
+          <div id="sensorGridOverview" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
 
-            <div id="recentActivityList" class="space-y-4 overflow-y-auto max-h-72 pr-1">
-              <div class="text-center py-10 text-xs text-slate-400">
-                Belum ada aktivitas sensor yang tercatat.
-              </div>
-            </div>
+          <div class="relative h-56 sm:h-72 w-full">
+            <canvas id="gasTrendChart"></canvas>
           </div>
         </div>
 
-        <!-- BOTTOM ROW: RINGKASAN 6 KARTU SENSOR MQ -->
-        <div>
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="text-sm font-bold text-slate-800">Detail 6-Channel Sensor Array</h3>
-            <span class="text-xs text-slate-500">Pemantauan konsentrasi masing-masing gas kabin</span>
-          </div>
-          <div id="sensorGridOverview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
-        </div>
       </div>
 
       <!-- ==================== SECTION: 6-MQ SENSORS TAB ==================== -->
@@ -469,9 +303,18 @@
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="font-bold text-slate-900">Riwayat Sesi Tersimpan</h3>
-              <p class="text-xs text-slate-500">Pilih sesi untuk melihat detail pembacaan, export CSV per sesi, atau upload file CSV/JSON</p>
+              <p class="text-xs text-slate-500">Pilih satu atau beberapa sesi untuk export CSV, klik Detail untuk melihat grafik, atau upload CSV/JSON</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button
+                id="btnExportSessionsBatch"
+                type="button"
+                onclick="exportSelectedSessionsListCSV()"
+                disabled
+                class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 disabled:opacity-40 disabled:cursor-not-allowed text-slate-700 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition"
+              >
+                Export CSV (0)
+              </button>
               <input
                 id="historyUploadInput"
                 type="file"
@@ -494,6 +337,15 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-4 w-10">
+                    <input
+                      id="sessionsListSelectAll"
+                      type="checkbox"
+                      onchange="toggleSelectAllSessionsList(this.checked)"
+                      aria-label="Pilih semua sesi"
+                      class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                  </th>
                   <th class="py-3 px-4 whitespace-nowrap">Nama Sesi</th>
                   <th class="py-3 px-4 whitespace-nowrap">Sumber</th>
                   <th class="py-3 px-4 whitespace-nowrap">Perangkat</th>
@@ -504,7 +356,7 @@
                 </tr>
               </thead>
               <tbody id="sessionsTableBody" class="divide-y divide-slate-100">
-                <tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>
+                <tr><td colspan="8" class="py-8 text-center text-slate-400">Belum ada sesi tersimpan. Mulai sesi atau upload file CSV/JSON.</td></tr>
               </tbody>
             </table>
           </div>
@@ -521,13 +373,19 @@
               <p id="sessionDetailMeta" class="text-xs text-slate-500 mt-0.5 mono"></p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center bg-white border border-slate-200 rounded-lg p-0.5 text-[11px] font-semibold" role="group" aria-label="Filter cepat data sesi">
+                <button type="button" id="sessionPreset-all" onclick="selectSessionPreset('all')" class="px-2 py-1 rounded-md bg-blue-600 text-white transition">Semua</button>
+                <button type="button" id="sessionPreset-5m" onclick="selectSessionPreset('5m')" class="px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition">5 mnt</button>
+                <button type="button" id="sessionPreset-15m" onclick="selectSessionPreset('15m')" class="px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 transition">15 mnt</button>
+              </div>
               <button
                 id="btnExportSelectedSession"
                 type="button"
                 onclick="exportSelectedSessionCSV()"
-                class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold transition"
+                disabled
+                class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold transition"
               >
-                Export CSV Sesi
+                Export CSV (0)
               </button>
               <button
                 type="button"
@@ -558,6 +416,15 @@
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-4 w-10">
+                    <input
+                      id="sessionSelectAll"
+                      type="checkbox"
+                      onchange="toggleSelectAllSession(this.checked)"
+                      aria-label="Pilih semua data sesi"
+                      class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                  </th>
                   <th class="py-3 px-4 whitespace-nowrap">#</th>
                   <th class="py-3 px-4 whitespace-nowrap">Waktu</th>
                   <th class="py-3 px-4 whitespace-nowrap">Perangkat</th>
@@ -571,7 +438,7 @@
                 </tr>
               </thead>
               <tbody id="sessionDetailTableBody" class="divide-y divide-slate-100 mono">
-                <tr><td colspan="10" class="py-8 text-center text-slate-400">Pilih sesi untuk melihat detail pembacaan.</td></tr>
+                <tr><td colspan="11" class="py-8 text-center text-slate-400">Pilih sesi untuk melihat detail pembacaan.</td></tr>
               </tbody>
             </table>
           </div>
@@ -582,14 +449,38 @@
           <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 class="font-bold text-slate-900">Riwayat Pembacaan Live (50 Sampel Terakhir)</h3>
-              <p class="text-xs text-slate-500">Catatan kronologis pembacaan sensor dari perangkat</p>
+              <p class="text-xs text-slate-500">Pilih baris atau rentang waktu yang ingin diekspor ke CSV</p>
             </div>
-            <button onclick="exportCSV()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold transition">Download CSV Live</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center bg-slate-100 rounded-lg p-0.5 text-[11px] font-semibold" role="group" aria-label="Filter cepat data live">
+                <button type="button" id="livePreset-all" onclick="selectLivePreset('all')" class="px-2 py-1 rounded-md bg-white text-slate-900 shadow-2xs transition">Semua</button>
+                <button type="button" id="livePreset-5m" onclick="selectLivePreset('5m')" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">5 mnt</button>
+                <button type="button" id="livePreset-15m" onclick="selectLivePreset('15m')" class="px-2 py-1 rounded-md text-slate-600 hover:text-slate-900 transition">15 mnt</button>
+              </div>
+              <button
+                id="btnExportLiveCSV"
+                type="button"
+                onclick="exportCSV()"
+                disabled
+                class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-lg text-xs font-semibold transition"
+              >
+                Export CSV (0)
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
                 <tr class="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
+                  <th class="py-3 px-4 w-10">
+                    <input
+                      id="liveSelectAll"
+                      type="checkbox"
+                      onchange="toggleSelectAllLive(this.checked)"
+                      aria-label="Pilih semua data live"
+                      class="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                    />
+                  </th>
                   <th class="py-3 px-4 whitespace-nowrap">Waktu</th>
                   <th class="py-3 px-4 whitespace-nowrap">Perangkat</th>
                   <th class="py-3 px-4 whitespace-nowrap">Status</th>
@@ -602,7 +493,7 @@
                 </tr>
               </thead>
               <tbody id="logsTableBody" class="divide-y divide-slate-100 mono">
-                <tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
+                <tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada data log.</td></tr>
               </tbody>
             </table>
           </div>
