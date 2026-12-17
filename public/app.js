@@ -1986,23 +1986,48 @@ async function fetchDashboardData() {
 }
 
 function switchTab(tabName) {
-  const tabs = ['overview', 'sensors', 'logs'];
+  let targetTab = tabName;
+  if (targetTab === 'sensors') {
+    targetTab = 'overview';
+    const disclosure = document.getElementById('sensorDetailsDisclosure');
+    if (disclosure) disclosure.open = true;
+  }
+
+  const tabs = ['overview', 'logs'];
   const titles = {
     overview: 'Overview',
-    sensors: '6-MQ Sensor Array',
     logs: 'Riwayat Pembacaan Sensor'
   };
 
   tabs.forEach(t => {
-    document.getElementById(`section-${t}`).classList.toggle('hidden', t !== tabName);
+    const section = document.getElementById(`section-${t}`);
+    if (section) section.classList.toggle('hidden', t !== targetTab);
+
     const btn = document.getElementById(`nav-${t}`);
     if (btn) {
-      btn.className = t === tabName
-        ? 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm shadow-blue-600/20 transition'
-        : 'nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition';
+      btn.className = t === targetTab
+        ? 'nav-btn px-4 py-1.5 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
+        : 'nav-btn px-4 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+      if (t === targetTab) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    }
+
+    const mbtn = document.getElementById(`mnav-${t}`);
+    if (mbtn) {
+      mbtn.className = t === targetTab
+        ? 'mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-blue-600 transition'
+        : 'mnav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium text-slate-500 transition';
+      if (t === targetTab) mbtn.setAttribute('aria-current', 'page');
+      else mbtn.removeAttribute('aria-current');
     }
   });
-  document.getElementById('pageTitle').textContent = titles[tabName];
+
+  const titleEl = document.getElementById('pageTitle');
+  if (titleEl) titleEl.textContent = titles[targetTab] || titles.overview;
+
+  if (targetTab === 'overview' && gasChart) {
+    requestAnimationFrame(() => gasChart.resize());
+  }
 }
 
 function buildReadingsCsv(readings, includeSessionCol = false) {
